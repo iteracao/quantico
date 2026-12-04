@@ -1,6 +1,6 @@
 # Schannel rejects TLS 1.3 ML-DSA-65 server authentication on Windows 11 26H2 build 26300.10075
 
-**Request to Microsoft** — Please confirm the supported Schannel configurations for TLS 1.3 server authentication using ML-DSA-65 on this build. If the scenario is supported, please investigate why the TLS handshake rejects both credentials after inbound credential acquisition succeeds.
+**Request to Microsoft.** Please confirm the supported Schannel configurations for TLS 1.3 server authentication using ML-DSA-65 on this build. If the scenario is supported, please investigate why the TLS handshake rejects both credentials after inbound credential acquisition succeeds.
 
 ## Environment
 
@@ -43,7 +43,7 @@ dotnet $app --thumbprint $mldsaThumbprint
 While the listener is running, execute the handshake from a second shell:
 
 ~~~powershell
-$openssl = 'C:\FireDaemon OpenSSL 3\bin\openssl.exe'
+$openssl = (Get-Command openssl.exe -CommandType Application | Select-Object -First 1).Source
 '' | & $openssl s_client -connect 127.0.0.1:9443 -servername localhost -tls1_3 -groups X25519 -ciphersuites TLS_AES_128_GCM_SHA256 -sigalgs mldsa65 -brief -msg -state
 ~~~
 

@@ -16,7 +16,7 @@ Evidence is specific to the OS build, process identity, configuration, and peer.
 
 ## Start here
 
-On Windows x64, extract the framework-dependent distribution and run `Quantico.exe` to open the menu. Install the [.NET 10 x64 runtime](https://dotnet.microsoft.com/download/dotnet/10.0) if it is missing. To run from source, build with the .NET 10 SDK and use `dotnet .\bin\Release\net10.0\QuantumDiagnostics.dll` in place of `Quantico.exe`.
+On Windows x64, build the local framework-dependent distribution with `Build-Distribution.ps1`, extract it, and run `Quantico.exe` to open the menu. Install the [.NET 10 x64 runtime](https://dotnet.microsoft.com/download/dotnet/10.0) if it is missing. To run from source, build with the .NET 10 SDK and use `dotnet .\bin\Release\net10.0\QuantumDiagnostics.dll` in place of `Quantico.exe`.
 
 ~~~powershell
 .\Quantico.exe doctor
@@ -88,7 +88,7 @@ The framework-dependent ZIP is smaller and uses the installed .NET 10 x64 runtim
 - Runs a repeatable TLS 1.3-only listener on `127.0.0.1:9443` through `SslStream`, with timestamped native and managed error reporting.
 - Includes a two-certificate ML-DSA handshake script and a 24-case OpenSSL interoperability matrix with ClientHello decoding and Schannel event correlation.
 
-Assessment is verified on Windows 11 26H2 build 26300.10075 with OpenSSL 3.5.3. The 24-case regression matrix remains intact and full mode adds targeted certificate profiles for 38 TLS 1.3 cases, plus a TLS 1.2 control. SLH-DSA and composite ML-DSA currently have provider discovery and representative signing probes. Exhaustive variants, CA-issued trust controls, and other TLS stacks remain on the roadmap. See the [ML-DSA-65 investigation](docs/Schannel-MLDSA.md) for measured results and the [draft Microsoft issue](Microsoft-Schannel-MLDSA-Issue.md) for a reproduction.
+Assessment is verified on Windows 11 26H2 build 26300.10075 with OpenSSL 3.5.3. The 24-case regression matrix remains intact and full mode adds targeted certificate profiles for 38 TLS 1.3 cases, plus a TLS 1.2 control. SLH-DSA and composite ML-DSA currently have provider discovery and representative signing probes. The standard current-user path was validated. The optional elevated machine-key path has not been integration-tested. Schannel event correlation is best effort. Exhaustive variants, CA-issued trust controls, and other TLS stacks remain on the roadmap. See the [ML-DSA-65 investigation](docs/Schannel-MLDSA.md) for measured results and the [draft Microsoft issue](Microsoft-Schannel-MLDSA-Issue.md) for a reproduction.
 
 ## Build and run
 

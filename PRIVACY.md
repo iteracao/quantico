@@ -10,7 +10,7 @@ New-Item -ItemType Directory -Force .\public-reports
 dotnet $app --export-public .\local-evidence\matrix.csv .\public-reports\matrix.json
 ~~~
 
-Replace the input with the path to your evidence. Use `.csv`, `.json`, `.md`, `.html` or `.htm`, or `.txt` for the output. The matrix runner also accepts an explicit `-PublicReportPath` and uses the same sanitization path. The destination directory must exist. Export never overwrites an existing destination, and a blocked export does not leave a report at the destination. The source remains untouched. The command creates a local file only. Sharing requires a separate user action.
+Replace the input with the path to your evidence. Use `.csv`, `.json`, `.md`, `.html` or `.htm`, or `.txt` for the output. The matrix runner also accepts an explicit `-PublicReportPath` and uses the same sanitization path. The destination directory must exist. Export never overwrites an existing destination, and a blocked export does not leave a report at the destination. The source remains untouched. The command writes a file to the selected destination and has no upload function. Choose a local, non-synced destination when the report should remain on the machine. Sharing requires a separate user action.
 
 ## Input schema
 
