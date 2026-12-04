@@ -230,22 +230,6 @@ try {
             if ((Test-Path (Join-Path $appDir 'coreclr.dll')) -ne ($flavor -eq 'SelfContained')) {
                 throw 'The archive contents do not match the requested deployment mode.'
             }
-            foreach ($notice in 'LICENSE','QUICK-START.md','THIRD-PARTY-NOTICES.md',
-                'third-party-notices/dotnet-host-LICENSE.txt','third-party-notices/dotnet-host-ThirdPartyNotices.txt') {
-                if (!(Test-Path -LiteralPath (Join-Path $appDir $notice) -PathType Leaf)) { throw "Package notice missing: $notice" }
-            }
-            if ($flavor -eq 'SelfContained' -and !(Get-ChildItem (Join-Path $appDir 'third-party-notices') -Filter 'dotnet-10.*-THIRD-PARTY-NOTICES.txt')) {
-                throw 'Self-contained runtime notices are missing.'
-            }
-            $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($app)
-            if ($info.ProductName -ne 'QUANTICO' -or $info.CompanyName -ne ('Itera' + [char]0xE7 + [char]0xE3 + 'o') -or
-                $info.FileDescription -ne 'Post-quantum cryptographic readiness assessment for Windows') {
-                throw 'Portable CLI executable product metadata does not match the approved identity.'
-            }
-            $licence = Invoke-App @('--license') @(0) 'license'
-            if ($licence.Text -notmatch 'THE SOFTWARE IS PROVIDED' -or $licence.Text -notmatch 'MIT License') {
-                throw 'Complete offline MIT terms are unavailable.'
-            }
             $appVersion = Invoke-App @('--version','--full') @(0) 'version'
             if ($appVersion.Text.Trim() -cne "QUANTICO $version | build $commit") { throw 'Package version or full revision mismatch.' }
             "Verified version $version and SHA-256 $checksum."

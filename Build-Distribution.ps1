@@ -17,7 +17,17 @@ if ($LASTEXITCODE -ne 0) { throw 'Distribution build failed.' }
 
 Move-Item -LiteralPath (Join-Path $bundle 'QuantumDiagnostics.exe') -Destination (Join-Path $bundle 'Quantico.exe')
 & (Join-Path $PSScriptRoot 'Copy-DistributionNotices.ps1') -Bundle $bundle -Project (Join-Path $PSScriptRoot 'QuantumDiagnostics.csproj') -AssemblyName QuantumDiagnostics
-& (Join-Path $bundle 'Quantico.exe') --help
+$app = Join-Path $bundle 'Quantico.exe'
+$info = [Diagnostics.FileVersionInfo]::GetVersionInfo($app)
+if ($info.ProductName -ne 'QUANTICO' -or $info.CompanyName -ne ('Itera' + [char]0xE7 + [char]0xE3 + 'o') -or
+    $info.FileDescription -ne 'Post-quantum cryptographic readiness assessment for Windows') {
+    throw 'Portable CLI executable product metadata does not match the approved identity.'
+}
+$licence = & $app --license
+if ($LASTEXITCODE -ne 0 -or ($licence -join "`n") -notmatch 'THE SOFTWARE IS PROVIDED') {
+    throw 'The packaged app failed its offline licence smoke test.'
+}
+& $app --help
 if ($LASTEXITCODE -ne 0) { throw 'The published app failed its help smoke test.' }
 Compress-Archive -Path (Join-Path $bundle '*') -DestinationPath $archive
 (Get-FileHash -LiteralPath $archive).Hash | Set-Content -Encoding ascii -LiteralPath ($archive + '.sha256')
