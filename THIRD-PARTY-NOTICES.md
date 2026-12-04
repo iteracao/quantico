@@ -1,0 +1,14 @@
+# Third-party notices
+
+QUANTICO source, shield artwork and the branding graphics are distributed under the project MIT License. Third-party components retain their own copyright and licence terms.
+
+| Component | Use and redistribution |
+| --- | --- |
+| Microsoft .NET host and runtime | The Windows apphost accompanies portable executable builds. Self-contained packages additionally carry the .NET runtime and libraries. Portable distributions include the applicable upstream .NET licence and third-party notices. Framework-dependent installations use the separately installed runtime. |
+| Avalonia, Avalonia Desktop, Fluent and MicroCom Runtime | Desktop UI and interop dependencies. The desktop archive carries the upstream MIT texts. |
+| Avalonia ANGLE, SkiaSharp, HarfBuzzSharp and native assets | Desktop rendering and text shaping. The desktop archive retains license and notice files shipped by their resolved NuGet packages, including native dependencies. Windows packages carry the Windows native assets. |
+| Avalonia.BuildServices | Build tooling. The dependency notice guide retains its upstream text. The application does not execute this tooling at runtime. |
+| OpenSSL | Optional independent installation chosen by the user. QUANTICO invokes it for verification and launches an isolated worker for native controls. Neither its executable nor libraries are distributed in the QUANTICO archives. Consult the licence of the chosen distribution. |
+| Windows and Segoe UI | Windows CNG, Schannel and system fonts are supplied by Windows and are accessed in place. QUANTICO does not redistribute those files. |
+
+See [desktop licence texts](docs/Desktop-Licenses.md) for upstream texts that are not available as separate files in the resolved Avalonia packages. The desktop ZIP includes an index for the resolved NuGet graph and copies upstream licence files as supplied. A licence inventory is not a legal determination. Before a public binary release, verify the upstream notices for the exact published dependency and runtime versions, including any bundled native third-party notices not individually identified in the package metadata.

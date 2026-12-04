@@ -52,6 +52,11 @@ public sealed class DesktopViewModel : INotifyPropertyChanged
     }
 
     public string Build => app.Identity.BuildLabel;
+    public string AboutProduct => ProductIdentity.Description;
+    public string AboutAttribution => $"Original author: {ProductIdentity.Author}\nDeveloped and maintained by {ProductIdentity.Company}\n{ProductIdentity.Copyright}";
+    public string AboutStatus => $"{ProductIdentity.License} License | {ProductIdentity.DevelopmentStatus}";
+    public string AboutLicense { get; } = ProductIdentity.LicenseText;
+    public string AboutNotices { get; } = ProductIdentity.NoticesText;
     public string Workspace { get => workspace; set => Update(ref workspace, value); }
     public string? OpenSsl { get => openssl; set => Update(ref openssl, value); }
     public string Theme { get => theme; set => Update(ref theme, value); }

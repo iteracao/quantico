@@ -6,8 +6,8 @@ namespace Quantico;
 public sealed record ApplicationIdentity(string Version, string Revision)
 {
     public string ShortRevision => Revision.Length > 12 ? Revision[..12] : Revision;
-    public string BuildLabel => $"QUANTICO {Version} | build {ShortRevision}";
-    public string FullBuildLabel => $"QUANTICO {Version} | build {Revision}";
+    public string BuildLabel => $"{ProductIdentity.Name} {Version} | build {ShortRevision}";
+    public string FullBuildLabel => $"{ProductIdentity.Name} {Version} | build {Revision}";
 
     public static ApplicationIdentity FromAssembly(Assembly assembly)
     {

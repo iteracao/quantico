@@ -155,7 +155,18 @@ try {
             try {
                 if(!$proc.WaitForExit(10000) -or $proc.ExitCode -ne 0 -or (Get-Content $stdout -Raw).Trim() -cne "QUANTICO 1.1.0 | build $commit") { throw 'Packaged version or exact Git revision did not match.' }
             } finally { if(!$proc.HasExited){$proc.Kill()}; $proc.Dispose() }
-            if (!(Test-Path (Join-Path $location 'third-party-notices/INDEX.txt'))) { throw 'Dependency notices are missing.' }
+            foreach ($notice in 'LICENSE','QUICK-START.md','THIRD-PARTY-NOTICES.md','third-party-notices/INDEX.txt',
+                'third-party-notices/dotnet-host-LICENSE.txt','third-party-notices/dotnet-host-ThirdPartyNotices.txt') {
+                if (!(Test-Path -LiteralPath (Join-Path $location $notice) -PathType Leaf)) { throw "Package notice missing: $notice" }
+            }
+            if ($name -like '*self-contained' -and !(Get-ChildItem (Join-Path $location 'third-party-notices') -Filter 'dotnet-10.*-THIRD-PARTY-NOTICES.txt')) {
+                throw 'Self-contained runtime notices are missing.'
+            }
+            $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
+            if ($info.ProductName -ne 'QUANTICO' -or $info.CompanyName -ne ('Itera' + [char]0xE7 + [char]0xE3 + 'o') -or
+                $info.FileDescription -ne 'Post-quantum cryptographic readiness assessment for Windows') {
+                throw 'Portable executable product metadata does not match the approved identity.'
+            }
             if ((Test-Path (Join-Path $location 'coreclr.dll')) -ne ($name -like '*self-contained')) { throw 'Package layout does not match the deployment mode.' }
         }
         if (!$built) { continue }
@@ -188,6 +199,15 @@ try {
                 Invoke-Button (Wait-Until { Find-Modal $gui 'ConsentDecline' } 'workspace invitation')
                 [void](Status $gui 'declined')
                 if (Test-Path $data) { throw 'Declined workspace was created.' }
+                Select-Nav $gui 'NavSettings'
+                Invoke-At $gui 'ShowAbout'
+                $licence = Wait-Until { Find-Element (Get-Window $gui) 'AboutLicense' } 'offline MIT licence'
+                $licence.GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+                $licenceText = Wait-Until { Find-Element (Get-Window $gui) 'AboutLicenseText' } 'embedded MIT licence text'
+                if ($licenceText.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value -notmatch 'THE SOFTWARE IS PROVIDED') {
+                    throw 'Complete offline MIT terms are unavailable.'
+                }
+                Select-Nav $gui 'NavOverview'
                 Select-Nav $gui 'NavSettings'
                 Invoke-At $gui 'SettingsSetup'
                 Invoke-Button (Wait-Until { Find-Modal $gui 'ConsentAllow' } 'workspace consent')

@@ -27,6 +27,8 @@ The selected assessment context comes from saved evidence. The status bar report
 
 The five readiness levels describe different properties. An operational signing result establishes a result for the tested operation and scope. TLS interoperability requires a verified peer exchange. Recorded TLS cases include profiles that were inconclusive or skipped. Neither observation counts nor verified TLS counts are a readiness percentage. Compare equivalent profiles when investigating changes. Laboratory and system trust results remain separately scoped.
 
+The Settings page includes About QUANTICO with the exact app build, authorship, corporate attribution, development status, and complete offline MIT text. Third-party acknowledgements are also available offline. Opening GitHub is an explicit action.
+
 ## Safety and integration
 
 QNT-030 uses an exclusive OS file handle in each workspace. The empty lock file persists so releasing a workspace cannot race another process opening it. Upgraded CLI and desktop use the same boundary. A busy workspace returns a scoped status. The existing per-key ownership and lease checks also remain active. Use regular local filesystem workspaces and keep the lock file in place.

@@ -1,8 +1,20 @@
 # QUANTICO
 
-**Post-Quantum Cryptography Diagnostics & Interoperability Toolkit**
+![QUANTICO shield and product name on a navy banner](docs/assets/branding/repository-banner.png)
 
-QUANTICO is an open-source toolkit for post-quantum cryptography diagnostics, TLS interoperability testing, certificate validation, and cryptographic readiness assessment. It aims to measure what operating systems, providers, TLS implementations, and applications can do in practice.
+[![Build and acceptance](https://github.com/iteracao/quantico/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/iteracao/quantico/actions/workflows/verify.yml)
+[![MIT licence](https://img.shields.io/badge/license-MIT-087644)](LICENSE)
+![Platform: Windows x64](https://img.shields.io/badge/platform-Windows%20x64-245DCE)
+![Framework: .NET 10](https://img.shields.io/badge/framework-.NET%2010-245DCE)
+![Status: active development, pre-release](https://img.shields.io/badge/status-active%20development%20%2F%20pre--release-43546A)
+
+QUANTICO is an open-source, evidence-based post-quantum cryptographic readiness assessment tool for Windows. It evaluates Windows CNG capabilities, operational key and signature support, and Schannel TLS interoperability through optional OpenSSL verification. Repeatable assessments collect and classify evidence that would otherwise require several separate manual checks.
+
+![QUANTICO Overview in Dark theme displaying synthetic assessment evidence](docs/assets/screenshots/overview-dark.png)
+
+*The desktop examples use synthetic demonstration evidence. See the [screenshot gallery](docs/Screenshots.md).*
+
+## What QUANTICO measures
 
 | Readiness | Evidence |
 | --- | --- |
@@ -13,6 +25,16 @@ QUANTICO is an open-source toolkit for post-quantum cryptography diagnostics, TL
 | Interoperable | Independent implementations complete the protocol using the intended algorithm. |
 
 Evidence is specific to the OS build, process identity, configuration, and peer. A working CNG signature test and a successful Schannel credential acquisition are distinct from a negotiated TLS signature scheme.
+
+## Capabilities and execution modes
+
+- Inventory Windows cryptographic APIs, providers, component versions, configured TLS groups and registered identifiers.
+- Test scoped native cryptographic operations and inspect Schannel credential acquisition.
+- Compare requested, advertised and observed TLS parameters against an independent peer.
+- Reopen historical assessments, compare like-for-like profiles and export sanitized offline reports.
+- Recover tool-owned laboratory resources while preserving original evidence.
+
+Quick collects capability and environment observations. Full adds laboratory operations and eligible TLS probes. **Native only** is the desktop default and intentionally excludes OpenSSL-dependent tests. Select a trusted OpenSSL 3.5+ installation to enable peer verification. A missing requested dependency is recorded separately from an intentional skip.
 
 ## Desktop application
 
@@ -185,6 +207,27 @@ Use `--export-public <evidence-file> <new-report-file>` to create a sanitized lo
 
 See the [privacy model](PRIVACY.md) for supported input schemas, guarantees, and limitations, and the [roadmap](ROADMAP.md) for planned coverage. Run the synthetic tests after a release build with `pwsh -NoProfile -File ./tests/Test-Privacy.ps1`.
 
-## License
+## Supported and tested environments
 
-[MIT](LICENSE)
+The portable packages target Windows x64 and .NET 10. The framework-dependent package uses the installed x64 runtime. Phase III acceptance exercised Windows 11 build 26300.10075 with OpenSSL 3.5.3, both portable package types and the native-only configuration. GitHub Actions also exercises native Windows scenarios. Availability can vary with Windows build, configuration, provider and peer.
+
+## Known limitations
+
+- Interoperability requires corroborated evidence for the tested profile. A verified CNG operation or hybrid key establishment does not establish ML-DSA certificate authentication in Schannel.
+- Some Schannel ML-DSA profiles have returned algorithm mismatch. Results are scoped to the tested environment and are not attributed to a vendor defect.
+- The AES-128 evidence discrepancy QNT-023 remains unresolved. Incomplete evidence is reported as inconclusive.
+- The project is in active pre-release development. Public technical preview and stable release are planned.
+
+## Project documentation and contributions
+
+[Desktop guide](docs/Desktop.md) ? [Portable quick start](docs/Portable.md) ? [CLI acceptance](docs/CLI-Acceptance.md) ? [Shared engine](docs/Shared-Assessment-Engine.md) ? [Screenshot gallery](docs/Screenshots.md) ? [Roadmap](ROADMAP.md) ? [Privacy](PRIVACY.md) ? [Security](SECURITY.md) ? [Contributing](CONTRIBUTING.md)
+
+## Authorship and licence
+
+QUANTICO is developed and maintained by Iteração – Sistemas e Soluções Informáticas, Lda.
+
+Original author: Rui Ferreira.
+
+Copyright © 2026 Iteração – Sistemas e Soluções Informáticas, Lda.
+
+Licensed under the [MIT License](LICENSE). See [third-party notices](THIRD-PARTY-NOTICES.md) for bundled components and optional dependencies.

@@ -1,3 +1,4 @@
+using Quantico;
 using System.ComponentModel;
 using System.Net;
 using System.Net.Security;
@@ -16,6 +17,13 @@ if (args is ["--version"] or ["--version", "--full"])
     return 0;
 }
 
+if (args is ["--license"])
+{
+    Console.OutputEncoding = System.Text.Encoding.UTF8;
+    Console.Write(ProductIdentity.LicenseText);
+    return 0;
+}
+
 if (args.Length == 0)
     return await ReadinessCommand.Menu();
 
@@ -28,6 +36,10 @@ if (args is ["--export-public", var evidencePath, var reportPath])
 if (args is ["--help"] or ["-h"])
 {
     ReadinessCommand.Help();
+    Console.WriteLine(ProductIdentity.Description);
+    Console.WriteLine($"Developed and maintained by {ProductIdentity.Company} | {ProductIdentity.License} License");
+    Console.WriteLine(ProductIdentity.Repository);
+    Console.WriteLine("QuantumDiagnostics --license     Show the complete MIT License");
     Console.WriteLine("QuantumDiagnostics --list | [--native] --thumbprint <40-digit certificate thumbprint>");
     Console.WriteLine("QuantumDiagnostics --export-public <evidence-file> <new-report-file>");
     return 0;

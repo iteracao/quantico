@@ -6,6 +6,8 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="../../LICENSE" LogicalName="Quantico.License" />
+    <EmbeddedResource Include="../../THIRD-PARTY-NOTICES.md" LogicalName="Quantico.Notices" />
     <Using Include="Quantico" />
     <InternalsVisibleTo Include="QuantumDiagnostics" />
     <InternalsVisibleTo Include="Quantico.AssessmentTests" />

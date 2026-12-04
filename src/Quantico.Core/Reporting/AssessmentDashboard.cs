@@ -43,6 +43,7 @@ internal static class AssessmentDashboard
             </style></head><body>
             <header><div class="brand">QUANTICO</div><h1>Post-quantum readiness assessment</h1>
             """);
+        html.Append("<p>").Append(E(ProductIdentity.Description)).Append("</p>");
         html.Append(sanitized
             ? "<p>Shareable projection • identifiers and free-form evidence removed</p>"
             : "<p>Local technical evidence • use the sanitized report for sharing</p>");
@@ -125,7 +126,13 @@ internal static class AssessmentDashboard
         StandardTable(html, findings, "findings-table");
         html.Append("""
             </section></main>
-            <footer>Readiness is evidence-scoped. Laboratory anchoring and default Windows or OpenSSL trust are separate observations. Unknown wire identifiers remain in hexadecimal.</footer>
+            """);
+        html.Append("<footer><p>").Append(E(ProductIdentity.Copyright)).Append(" | ")
+            .Append(E(ProductIdentity.License)).Append(" License | ")
+            .Append(E(new Uri(ProductIdentity.Repository).GetComponents(UriComponents.HostAndPort | UriComponents.Path, UriFormat.UriEscaped)))
+            .Append("</p>");
+        html.Append("""
+            Readiness is evidence-scoped. Laboratory anchoring and default Windows or OpenSSL trust are separate observations. Unknown wire identifiers remain in hexadecimal.</footer>
             <script>
             for (const input of document.querySelectorAll('input[data-filter]')) {
               const table = document.getElementById(input.dataset.filter);

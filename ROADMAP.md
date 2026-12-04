@@ -1,5 +1,9 @@
 # Roadmap
 
+## Phase I complete
+
+The initial CLI, readiness probes, interoperability matrix and privacy exporter established the evidence and reporting baseline.
+
 ## Phase II complete
 
 The shared assessment and reporting API and the separate CLI adapter passed independent architectural review. The validated CLI and its packages use the shared engine.
@@ -24,9 +28,15 @@ Phase III tracks the following integration requirements:
 
 - **QNT-023** The RSA cipher discrepancy remains unresolved. Reproduce the disagreement between the OpenSSL transcript and loopback records with another OpenSSL distribution and an external packet capture. Keep RSA pass-rate expectations scoped to independently corroborated evidence. This research is independent of desktop integration.
 
+## Branding and licensing consolidation
+
+Consistent product and attribution metadata, offline licence access, a public screenshot gallery, and portable redistribution notices establish the next review baseline.
+
 ## Next planned phase: Phase IV operational hardening and release readiness
 
 Phase IV awaits separate approval. Its review will cover operational behavior across sessions, recovery and persistence under interruption, broader Windows and display-scaling coverage, signing, antivirus validation, and release procedures. The Phase III packages remain local validation artifacts.
+
+After Phase IV acceptance, the planned QUANTICO 1.1.0-preview.1 will support community testing and compatibility validation. Stable release preparation includes trusted code signing and antivirus validation.
 
 ## Further research and validation
 - Expand effective-policy and servicing attribution across Windows builds and provider versions. Add more experimental checks for each SLH-DSA and composite ML-DSA variant.

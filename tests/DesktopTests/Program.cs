@@ -83,4 +83,11 @@ Require(scopeComparison.Contains("Configuration differs") && scopeComparison.Con
 Require(EvidenceRow.From(findings[2]).Context.Contains("Requested:") &&
     EvidenceRow.From(new("Component", Verdict.PASS, "", Component: "schannel.dll")).Name.Contains("schannel.dll"),
     "Visible rows must identify TLS test profiles and component names.");
-Console.WriteLine("Desktop dependency and presentation tests passed (13 checks).");
+var metadata = System.Diagnostics.FileVersionInfo.GetVersionInfo(typeof(DesktopViewModel).Assembly.Location);
+Require(ProductIdentity.Name == "QUANTICO" && metadata.ProductName == ProductIdentity.Name &&
+    metadata.CompanyName == ProductIdentity.Company && metadata.LegalCopyright == ProductIdentity.Copyright &&
+    ProductIdentity.Author == "Rui Ferreira" && ProductIdentity.License == "MIT" &&
+    ProductIdentity.LicenseText.Contains("THE SOFTWARE IS PROVIDED") &&
+    ProductIdentity.NoticesText.Contains("HarfBuzzSharp"),
+    "Desktop metadata and embedded offline notices must use the approved product identity.");
+Console.WriteLine("Desktop dependency, presentation and branding tests passed (14 checks).");

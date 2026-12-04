@@ -20,9 +20,8 @@ Get-ChildItem -LiteralPath $bundle -File -Filter '*.pdb' -Recurse | ForEach-Obje
     Remove-Item -LiteralPath $_.FullName
 }
 
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'LICENSE') -Destination $bundle
+& (Join-Path $PSScriptRoot 'Copy-DistributionNotices.ps1') -Bundle $bundle -Project $project -AssemblyName Quantico.Desktop
 $noticeFolder = Join-Path $bundle 'third-party-notices'
-New-Item -ItemType Directory -Path $noticeFolder | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'docs/Desktop-Licenses.md') -Destination $noticeFolder
 $assets = Get-Content -LiteralPath (Join-Path (Split-Path $project) 'obj/project.assets.json') -Raw | ConvertFrom-Json
 $packages = $assets.packageFolders.PSObject.Properties.Name

@@ -1,0 +1,20 @@
+<Project>
+  <PropertyGroup>
+    <Product>QUANTICO</Product>
+    <Description>Post-quantum cryptographic readiness assessment for Windows</Description>
+    <AssemblyTitle>$(Description)</AssemblyTitle>
+    <Company>Iteração</Company>
+    <Authors>Rui Ferreira</Authors>
+    <Copyright>Copyright © 2026 Iteração – Sistemas e Soluções Informáticas, Lda.</Copyright>
+    <RepositoryUrl>https://github.com/iteracao/quantico</RepositoryUrl>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <QuanticoDevelopmentStatus>Active development — pre-release</QuanticoDevelopmentStatus>
+    <Version>1.1.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="Authors" Value="$(Authors)" />
+    <AssemblyMetadata Include="RepositoryUrl" Value="$(RepositoryUrl)" />
+    <AssemblyMetadata Include="License" Value="$(PackageLicenseExpression)" />
+    <AssemblyMetadata Include="DevelopmentStatus" Value="$(QuanticoDevelopmentStatus)" />
+  </ItemGroup>
+</Project>

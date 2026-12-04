@@ -235,6 +235,7 @@
 
 </StackPanel><StackPanel x:Name="SettingsPage" IsVisible="false" Spacing="16">
 <TextBlock Classes="title" Text="Settings and maintenance" TextWrapping="Wrap" />
+<Button Content="About QUANTICO" Click="ShowAbout" AutomationProperties.AutomationId="ShowAbout" />
 <TextBlock Classes="muted" Text="Choose a local workspace, dependency mode, and appearance." TextWrapping="Wrap" />
 
 <Border Classes="card" IsEnabled="{Binding Idle}"><StackPanel Spacing="12">
@@ -250,6 +251,21 @@
 <TextBlock Classes="section" Text="Laboratory resources" TextWrapping="Wrap" />
 <Button AutomationProperties.AutomationId="RecoverKeys" Content="Recover abandoned keys" Click="Recover" IsEnabled="{Binding Idle}"/>
 <TextBlock Classes="muted" Text="{Binding Build}" TextWrapping="Wrap" />
+<Border x:Name="AboutCard" Classes="card" AutomationProperties.AutomationId="AboutQuantico">
+  <StackPanel Spacing="8">
+    <TextBlock Classes="section" Text="About QUANTICO" />
+    <TextBlock Text="{Binding AboutProduct}" TextWrapping="Wrap" />
+    <TextBlock Text="{Binding Build}" />
+    <TextBlock Text="{Binding AboutAttribution}" TextWrapping="Wrap" />
+    <TextBlock Text="{Binding AboutStatus}" TextWrapping="Wrap" />
+    <Expander Header="Read MIT License" AutomationProperties.AutomationId="AboutLicense" HorizontalAlignment="Stretch">
+      <TextBox AutomationProperties.AutomationId="AboutLicenseText" Text="{Binding AboutLicense}" IsReadOnly="True" AcceptsReturn="True" MaxHeight="270" TextWrapping="Wrap" />
+    </Expander>
+    <Expander Header="Third-party acknowledgements" AutomationProperties.AutomationId="AboutNotices" HorizontalAlignment="Stretch">
+      <TextBox Text="{Binding AboutNotices}" IsReadOnly="True" AcceptsReturn="True" MaxHeight="270" TextWrapping="Wrap" />
+    </Expander>
+  </StackPanel>
+</Border>
 <WrapPanel><Button AutomationProperties.AutomationId="OpenDocs" Content="Documentation" Click="Documentation" /><Button AutomationProperties.AutomationId="OpenRepository" Content="Repository" Click="Repository" /></WrapPanel>
 
 </StackPanel>

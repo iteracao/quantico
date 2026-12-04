@@ -108,7 +108,8 @@ public sealed partial class MainWindow : Window
     private async void OpenCsv(object? sender, RoutedEventArgs args) => await model.OpenAsync(model.Displayed?.Entry.TlsMatrixPath);
     private async void OpenFolder(object? sender, RoutedEventArgs args) => await model.OpenAsync(model.Displayed?.Entry.Directory);
     private async void Documentation(object? sender, RoutedEventArgs args) => await model.OpenAsync("https://github.com/iteracao/quantico/blob/main/README.md");
-    private async void Repository(object? sender, RoutedEventArgs args) => await model.OpenAsync("https://github.com/iteracao/quantico");
+    private void ShowAbout(object? sender, RoutedEventArgs args) => this.FindControl<Border>("AboutCard")?.BringIntoView();
+    private async void Repository(object? sender, RoutedEventArgs args) => await model.OpenAsync(ProductIdentity.Repository);
 
     private async void Export(object? sender, RoutedEventArgs args)
     {

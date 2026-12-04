@@ -16,7 +16,7 @@ dotnet publish (Join-Path $PSScriptRoot 'QuantumDiagnostics.csproj') -c Release 
 if ($LASTEXITCODE -ne 0) { throw 'Distribution build failed.' }
 
 Move-Item -LiteralPath (Join-Path $bundle 'QuantumDiagnostics.exe') -Destination (Join-Path $bundle 'Quantico.exe')
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'LICENSE') -Destination $bundle
+& (Join-Path $PSScriptRoot 'Copy-DistributionNotices.ps1') -Bundle $bundle -Project (Join-Path $PSScriptRoot 'QuantumDiagnostics.csproj') -AssemblyName QuantumDiagnostics
 & (Join-Path $bundle 'Quantico.exe') --help
 if ($LASTEXITCODE -ne 0) { throw 'The published app failed its help smoke test.' }
 Compress-Archive -Path (Join-Path $bundle '*') -DestinationPath $archive
