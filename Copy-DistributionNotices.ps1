@@ -13,16 +13,33 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'docs/Portable.md') -Destination
 
 $notices = Join-Path $Bundle 'third-party-notices'
 New-Item -ItemType Directory -Path $notices -Force | Out-Null
-$version = (dotnet --version).Trim()
-if ($LASTEXITCODE) { throw 'Unable to identify the .NET SDK.' }
-$sdk = dotnet --list-sdks | Where-Object { $_ -match ('^' + [regex]::Escape($version) + ' \[(.+)\]$') } | Select-Object -First 1
-if ($LASTEXITCODE -or !$sdk -or $sdk -notmatch ' \[(.+)\]$') { throw 'Unable to locate .NET SDK notices.' }
-$dotnetRoot = Split-Path $Matches[1] -Parent
-Copy-Item -LiteralPath (Join-Path $dotnetRoot 'LICENSE.txt') -Destination (Join-Path $notices 'dotnet-host-LICENSE.txt')
-Copy-Item -LiteralPath (Join-Path $dotnetRoot 'ThirdPartyNotices.txt') -Destination (Join-Path $notices 'dotnet-host-ThirdPartyNotices.txt')
-
 $deps = Get-Content -LiteralPath (Join-Path $Bundle "$AssemblyName.deps.json") -Raw | ConvertFrom-Json
 $runtime = @($deps.libraries.PSObject.Properties.Name | Where-Object { $_ -match '^runtimepack[.]Microsoft[.]NETCore[.]App[.]Runtime[.]win-x64/' })
+$selfContained = ($runtime.Count -gt 0).ToString().ToLowerInvariant()
+$apphost = dotnet msbuild $Project -p:RuntimeIdentifier=win-x64 "-p:SelfContained=$selfContained" -t:ResolveFrameworkReferences -getProperty:AppHostSourcePath
+if ($LASTEXITCODE -or @($apphost).Count -ne 1 -or
+    $apphost -notmatch '(?i)[\\/]microsoft[.]netcore[.]app[.]host[.]win-x64[\\/](?<version>[0-9]+[.][0-9]+[.][0-9]+)[\\/]runtimes[\\/]win-x64[\\/]native[\\/]apphost[.]exe$') {
+    throw 'Unable to identify the exact .NET apphost used for publish.'
+}
+$hostVersion = $Matches.version
+$cache = Join-Path (Split-Path $Project) "obj/host-notices/$hostVersion"
+$hostPack = Join-Path $cache 'pack'
+$hostTemplate = Join-Path $hostPack 'runtimes/win-x64/native/apphost.exe'
+if (!(Test-Path -LiteralPath $hostTemplate -PathType Leaf)) {
+    New-Item -ItemType Directory -Path $cache -Force | Out-Null
+    $zip = Join-Path $cache 'apphost.zip'
+    $id = 'microsoft.netcore.app.host.win-x64'
+    curl.exe --fail --silent --show-error --retry 2 --location "https://api.nuget.org/v3-flatcontainer/$id/$hostVersion/$id.$hostVersion.nupkg" -o $zip
+    if ($LASTEXITCODE) { throw 'Unable to retrieve the exact Microsoft apphost package notices.' }
+    Expand-Archive -LiteralPath $zip -DestinationPath $hostPack -Force
+}
+if ((Get-FileHash -LiteralPath $apphost).Hash -cne (Get-FileHash -LiteralPath $hostTemplate).Hash) {
+    throw 'The redistributable apphost template does not match the official notice package.'
+}
+Copy-Item -LiteralPath (Join-Path $hostPack 'LICENSE.TXT') -Destination (Join-Path $notices 'dotnet-host-LICENSE.txt')
+Copy-Item -LiteralPath (Join-Path $hostPack 'THIRD-PARTY-NOTICES.TXT') -Destination (Join-Path $notices 'dotnet-host-ThirdPartyNotices.txt')
+"Microsoft.NETCore.App.Host.win-x64 $hostVersion" | Set-Content -Encoding ascii -LiteralPath (Join-Path $notices 'dotnet-host-version.txt')
+
 if ($runtime.Count -gt 0) {
     if ($runtime.Count -ne 1) { throw 'Unexpected .NET runtime pack inventory.' }
     $runtimeVersion = ($runtime[0] -split '/')[1]

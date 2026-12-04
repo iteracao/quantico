@@ -10,6 +10,8 @@ param(
     [string]$CliApplication
 )
 $ErrorActionPreference = 'Stop'
+$version = ([xml](Get-Content -Raw (Join-Path $PSScriptRoot '../Directory.Build.props'))).Project.PropertyGroup.Version
+if ($version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+(?:-preview\.[0-9]+)?$') { throw 'Expected desktop release version is missing.' }
 if (!$ReportDirectory) { $ReportDirectory = Join-Path (Split-Path $PSScriptRoot) 'local-evidence' }
 $runId = 'quantico-acceptance-desktop-' + [guid]::NewGuid().ToString('N')
 $temp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
@@ -153,10 +155,13 @@ try {
             $proc=Start-Process $exe -ArgumentList '--version --full' -WindowStyle Hidden -PassThru -RedirectStandardOutput $stdout
             $handle=$proc.Handle
             try {
-                if(!$proc.WaitForExit(10000) -or $proc.ExitCode -ne 0 -or (Get-Content $stdout -Raw).Trim() -cne "QUANTICO 1.1.0 | build $commit") { throw 'Packaged version or exact Git revision did not match.' }
+                if(!$proc.WaitForExit(10000) -or $proc.ExitCode -ne 0 -or (Get-Content $stdout -Raw).Trim() -cne "QUANTICO $version | build $commit") { throw 'Packaged version or exact Git revision did not match.' }
             } finally { if(!$proc.HasExited){$proc.Kill()}; $proc.Dispose() }
             foreach ($notice in 'LICENSE','QUICK-START.md','THIRD-PARTY-NOTICES.md','third-party-notices/INDEX.txt',
-                'third-party-notices/dotnet-host-LICENSE.txt','third-party-notices/dotnet-host-ThirdPartyNotices.txt') {
+                'third-party-notices/dotnet-host-LICENSE.txt','third-party-notices/dotnet-host-ThirdPartyNotices.txt',
+                'third-party-notices/dotnet-host-version.txt','third-party-notices/Avalonia-NOTICE.md',
+                'third-party-notices/Native-Licenses.md','third-party-notices/SkiaSharp.NativeAssets.Win32-3.119.4-THIRD-PARTY-NOTICES.txt',
+                'third-party-notices/HarfBuzzSharp.NativeAssets.Win32-8.3.1.3-THIRD-PARTY-NOTICES.txt') {
                 if (!(Test-Path -LiteralPath (Join-Path $location $notice) -PathType Leaf)) { throw "Package notice missing: $notice" }
             }
             if ($name -like '*self-contained' -and !(Get-ChildItem (Join-Path $location 'third-party-notices') -Filter 'dotnet-10.*-THIRD-PARTY-NOTICES.txt')) {

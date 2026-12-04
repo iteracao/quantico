@@ -341,7 +341,7 @@ internal sealed class PrivacyReport
         "TrustContext" => (name, Validate(value, "Lab custom anchor|Windows system offline|OpenSSL default")),
         "TrustResult" => (name, Validate(value, "Trusted|Untrusted|Unverified|Warning")),
         "Recovery" => (name, Validate(value, "Recovered|Unresolved")),
-        "ApplicationVersion" => (name, Validate(value, @"[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}")),
+        "ApplicationVersion" => (name, Validate(value, @"[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}(?:-preview\.[0-9]{1,6})?")),
         "RunMode" => (name, Validate(value, "Quick|Full")),
         "ExecutionMode" => (name, Validate(value, @"Native only|Windows \+ OpenSSL")),
         "RunCompletion" => (name, Validate(value, "Finished|Interrupted")),

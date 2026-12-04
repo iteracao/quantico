@@ -36,7 +36,9 @@ Consistent product and attribution metadata, offline licence access, a public sc
 
 Phase IV awaits separate approval. Its review will cover operational behavior across sessions, recovery and persistence under interruption, broader Windows and display-scaling coverage, signing, antivirus validation, and release procedures. The Phase III packages remain local validation artifacts.
 
-After Phase IV acceptance, the planned QUANTICO 1.1.0-preview.1 will support community testing and compatibility validation. Stable release preparation includes trusted code signing and antivirus validation.
+The first technical preview, QUANTICO 1.1.0-preview.1, is prepared before Phase IV so that real-world Windows compatibility, portability and interoperability evidence can guide operational priorities. Publication requires completed acceptance and third-party redistribution review.
+
+Phase IV remains planned. A subsequent technical preview will incorporate operational improvements, followed by wider community validation and stable release preparation, including trusted code signing and antivirus validation.
 
 ## Further research and validation
 - Expand effective-policy and servicing attribution across Windows builds and provider versions. Add more experimental checks for each SLH-DSA and composite ML-DSA variant.

@@ -241,7 +241,8 @@ try
                 Require(!html.Contains(native.Report.Id) && !html.Contains(persisted.Findings[0].StartedUtc!),
                     "Public context must omit the local assessment identifier and exact start time.");
             Require(html.Contains("Recorded observations") && html.Contains("TLS cases") &&
-                html.Contains("RunCompletion") && html.Contains("Native only"),
+                html.Contains("RunCompletion") && html.Contains("Native only") &&
+                html.Contains(service.Identity.Version, StringComparison.Ordinal),
                 "HTML must preserve sanitized run context and recorded coverage.");
             Require(html.Contains("Native-only assessment. OpenSSL discovery and OpenSSL-dependent tests were skipped."),
                 "Both dashboards must explain that OpenSSL was intentionally skipped.");

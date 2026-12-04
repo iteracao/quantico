@@ -22,7 +22,9 @@ Get-ChildItem -LiteralPath $bundle -File -Filter '*.pdb' -Recurse | ForEach-Obje
 
 & (Join-Path $PSScriptRoot 'Copy-DistributionNotices.ps1') -Bundle $bundle -Project $project -AssemblyName Quantico.Desktop
 $noticeFolder = Join-Path $bundle 'third-party-notices'
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'docs/Desktop-Licenses.md') -Destination $noticeFolder
+foreach ($document in 'Desktop-Licenses.md','Avalonia-NOTICE.md','Native-Licenses.md','Preview-Redistribution.md') {
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot "docs/$document") -Destination $noticeFolder
+}
 $assets = Get-Content -LiteralPath (Join-Path (Split-Path $project) 'obj/project.assets.json') -Raw | ConvertFrom-Json
 $packages = $assets.packageFolders.PSObject.Properties.Name
 $index = foreach ($library in $assets.libraries.PSObject.Properties | Where-Object { $_.Value.type -eq 'package' }) {
@@ -33,7 +35,7 @@ $index = foreach ($library in $assets.libraries.PSObject.Properties | Where-Obje
     $metadata = ([xml](Get-Content $nuspec.FullName -Raw)).package.metadata
     $license = if ($metadata.license -is [string]) { $metadata.license } else { $metadata.license.InnerText }
     $licenseFiles = @($library.Value.files | Where-Object {
-        [IO.Path]::GetFileName($_) -match '(?i)^(?:licen[cs]e|notice|thirdpartynotices)(?:[._-].*)?$'
+        [IO.Path]::GetFileName($_) -match '(?i)^(?:licen[cs]e|notice|third[-_. ]?party[-_. ]?notices?)(?:[._-].*)?$'
     })
     foreach ($relative in $licenseFiles) {
         $name = ($library.Name -replace '/', '-') + '-' + ($relative -replace '[\\/]', '-')
