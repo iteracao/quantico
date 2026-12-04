@@ -23,7 +23,7 @@ public sealed record ApplicationIdentity(string Version, string Revision)
 public sealed record OpenSslWorkerHost(string Executable, string? ManagedEntryPoint = null);
 
 /// <summary>Local workspace and optional explicit OpenSSL selection.</summary>
-public sealed record AssessmentWorkspace(string Directory, string? OpenSslPath = null);
+public sealed record AssessmentWorkspace(string Directory, string? OpenSslPath = null, bool OpenSslEnabled = true);
 
 public enum AssessmentMode { Quick, Full }
 public enum LaboratoryKeyScope { CurrentUser, Machine }
@@ -52,7 +52,7 @@ public sealed record AssessmentRequest(AssessmentWorkspace Workspace, Assessment
     LaboratoryKeyScope KeyScope = LaboratoryKeyScope.CurrentUser, bool MachineKeysAuthorized = false);
 
 public sealed record EnvironmentResult(AssessmentStatus Status, IReadOnlyList<Finding> Findings,
-    bool WorkspaceWritable, bool LoopbackAvailable, bool OpenSslCompatible, Version? OpenSslVersion, bool IsElevated);
+    bool WorkspaceWritable, bool LoopbackAvailable, bool OpenSslCompatible, Version? OpenSslVersion, bool IsElevated, string? OpenSslExecutable = null);
 public sealed record WorkspaceResult(AssessmentStatus Status, EnvironmentResult Environment, string? Directory);
 public sealed record RecoveryResult(AssessmentStatus Status, int Removed, int Retained);
 public sealed record AssessmentResult(AssessmentStatus Status, IReadOnlyList<Finding> Findings,

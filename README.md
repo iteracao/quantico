@@ -14,6 +14,10 @@ QUANTICO is an open-source toolkit for post-quantum cryptography diagnostics, TL
 
 Evidence is specific to the OS build, process identity, configuration, and peer. A working CNG signature test and a successful Schannel credential acquisition are distinct from a negotiated TLS signature scheme.
 
+## Desktop application
+
+QUANTICO Desktop is a portable Windows x64 Avalonia application backed by the same assessment engine as the CLI. Build its framework-dependent or self-contained ZIP with Build-DesktopDistribution.ps1 and launch Quantico.Desktop.exe. [Desktop guide and acceptance commands](docs/Desktop.md)
+
 ## Start here
 
 On Windows x64, build the local framework-dependent distribution with `Build-Distribution.ps1`, extract it, and run `Quantico.exe` to open the menu. Install the [.NET 10 x64 runtime](https://dotnet.microsoft.com/download/dotnet/10.0) if it is missing. To run from source, build with the .NET 10 SDK and use `dotnet .\bin\Release\net10.0\QuantumDiagnostics.dll` in place of `Quantico.exe`.

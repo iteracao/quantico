@@ -1,0 +1,26 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:Quantico.Desktop" x:Class="Quantico.Desktop.EvidenceView" x:DataType="vm:EvidenceBrowser">
+  <StackPanel Spacing="10">
+    <Grid ColumnDefinitions="*,200" ColumnSpacing="12">
+      <TextBox Text="{Binding Search}" PlaceholderText="Filter observations" AutomationProperties.AutomationId="EvidenceSearch" />
+      <ComboBox Grid.Column="1" ItemsSource="{Binding Sorts}" SelectedItem="{Binding Sort}" HorizontalAlignment="Stretch" AutomationProperties.Name="Observation sort order" />
+    </Grid>
+    <TextBlock Text="{Binding Count}" Classes="muted" AutomationProperties.AutomationId="EvidenceCount" />
+    <Grid ColumnDefinitions="2*,2*,1.25*" Margin="8,0">
+      <TextBlock Text="Observation" Classes="muted" /><TextBlock Grid.Column="1" Text="Evidence scope" Classes="muted" />
+      <TextBlock Grid.Column="2" Text="Classification" Classes="muted" />
+    </Grid>
+    <ListBox ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" Height="310" AutomationProperties.AutomationId="EvidenceRows">
+      <ListBox.ItemTemplate><DataTemplate x:DataType="vm:EvidenceRow">
+        <Grid ColumnDefinitions="2*,2*,1.25*" ColumnSpacing="8">
+          <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+          <TextBlock Grid.Column="1" Text="{Binding Context}" Classes="muted" TextWrapping="Wrap" />
+          <TextBlock Grid.Column="2" Classes.good="{Binding Good}" Classes.bad="{Binding Bad}" Text="{Binding Status}" TextWrapping="Wrap" />
+        </Grid>
+      </DataTemplate></ListBox.ItemTemplate>
+    </ListBox>
+    <Expander Header="Technical evidence for selected observation" IsExpanded="True" HorizontalAlignment="Stretch">
+      <TextBox AutomationProperties.AutomationId="EvidenceDetails" Text="{Binding Selected.Detail}" AcceptsReturn="True" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="255" />
+    </Expander>
+  </StackPanel>
+</UserControl>

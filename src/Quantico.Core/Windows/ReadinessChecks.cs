@@ -70,7 +70,7 @@ internal sealed class Prerequisites
     internal HashSet<string>? Suites { get; private set; }
     internal string? Role { get; private set; }
 
-    internal async Task Inspect(string? explicitOpenSsl, CancellationToken token)
+    internal async Task Inspect(string? explicitOpenSsl, CancellationToken token, bool openSslEnabled = true)
     {
         using (var windows = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion"))
         {
@@ -123,7 +123,8 @@ internal sealed class Prerequisites
             listener.Stop();
         }
 
-        OpenSsl = await FindOpenSsl(explicitOpenSsl, token);
+        if (openSslEnabled)
+            OpenSsl = await FindOpenSsl(explicitOpenSsl, token);
         Findings.Add(new("OpenSSL",
             OpenSsl.Path is null ? Verdict.PREREQUISITE_MISSING : OpenSsl.Compatible ? Verdict.PASS : Verdict.INCOMPATIBLE,
             OpenSsl.Compatible ? $"OpenSSL {OpenSsl.Version}. TLS capabilities checked with provider CLI commands."

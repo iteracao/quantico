@@ -40,3 +40,7 @@ Progress carries typed stage, finding, certificate-profile, and TLS-case updates
 History exposes local assessment and dashboard paths for comparison. Report reads and exports are local filesystem operations. ExportLatest and ExportEvidence use the same allowlist and overwrite protection as the CLI. Keep local findings private and use the sanitized export when sharing. A future desktop app can use the typed results, progress and consent callbacks without launching the CLI for assessment or parsing its output.
 
 The evidence schemas, CLI exit codes and OpenSSL worker protocol remain compatible. QNT-023 is still an unresolved research finding. The engine does not broaden cryptographic support, change existing system configuration, or upload evidence.
+
+## Desktop host
+
+Quantico.Desktop consumes the public API directly. Hosts using the current engine coordinate assessment and recovery with a workspace lock. They can opt out of OpenSSL discovery via AssessmentWorkspace.OpenSslEnabled. OpenSslWorkerEntry exposes the bounded child-process protocol for a host executable. [Desktop architecture and validation](Desktop.md)

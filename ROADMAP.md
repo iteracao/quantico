@@ -9,9 +9,9 @@ The shared assessment and reporting API and the separate CLI adapter passed inde
 - Preserved diagnostic commands and the 24-case regression matrix. Full assessment records requested, offered, and wire-selected TLS parameters, adds matched ECDSA and OpenSSL controls, and produces local and sanitized offline dashboards.
 - Framework-dependent and self-contained Windows x64 packaging, non-elevated regression tests, and unified CLI acceptance with separate opt-in elevated mode.
 
-## Next phase: Desktop application
+## Phase III: Desktop application under review
 
-The desktop application will use the shared assessment and reporting API. Its integration requirements are:
+The desktop app consumes the shared assessment and reporting API. Phase III tracks the following integration requirements:
 
 - **QNT-030** Prevent conflicting assessment and recovery operations against the same workspace.
 - **QNT-031** Handle exception-based cancellation and structured cancellation results consistently, including partial evidence from an interrupted assessment.

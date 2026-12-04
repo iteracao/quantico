@@ -1,0 +1,237 @@
+
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:Quantico.Desktop" xmlns:views="using:Quantico.Desktop"
+    x:Class="Quantico.Desktop.MainWindow" x:DataType="vm:DesktopViewModel"
+    Title="QUANTICO" Width="1150" Height="835" MinWidth="830" MinHeight="565"
+    WindowStartupLocation="CenterScreen">
+  <Grid RowDefinitions="Auto,*,Auto" ColumnDefinitions="222,*">
+    <Border Grid.ColumnSpan="2" Background="{DynamicResource Sidebar}" Padding="22,15"
+        BorderBrush="{DynamicResource Outline}" BorderThickness="0,0,0,1">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+        <Border Background="#245DCE" CornerRadius="10" Width="42" Height="42">
+          <TextBlock Text="✓" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="26" FontWeight="SemiBold" />
+        </Border>
+        <StackPanel Grid.Column="1">
+          <TextBlock Text="QUANTICO" FontSize="27" FontWeight="SemiBold" />
+          <TextBlock Text="Post-quantum cryptographic readiness" Classes="muted" />
+        </StackPanel>
+        <TextBlock Grid.Column="2" Text="{Binding Build}" Classes="muted" VerticalAlignment="Center" />
+      </Grid>
+    </Border>
+    <Border Grid.Row="1" Background="{DynamicResource Sidebar}" Padding="12,16"
+        BorderBrush="{DynamicResource Outline}" BorderThickness="0,0,1,0">
+      <ListBox x:Name="Navigation" SelectedIndex="0" SelectionChanged="Navigate" Background="Transparent" AutomationProperties.Name="Application sections">
+        <ListBoxItem AutomationProperties.AutomationId="NavOverview" AutomationProperties.Name="Overview">
+          <Grid ColumnDefinitions="26,*" ColumnSpacing="8"><TextBlock Text="◈" Foreground="{DynamicResource AccentInk}" FontSize="19" /><TextBlock Grid.Column="1" Text="Overview" VerticalAlignment="Center" /></Grid>
+        </ListBoxItem>
+<ListBoxItem AutomationProperties.AutomationId="NavAssessment" AutomationProperties.Name="Assessment">
+          <Grid ColumnDefinitions="26,*" ColumnSpacing="8"><TextBlock Text="◉" Foreground="{DynamicResource AccentInk}" FontSize="19" /><TextBlock Grid.Column="1" Text="Assessment" VerticalAlignment="Center" /></Grid>
+        </ListBoxItem>
+<ListBoxItem AutomationProperties.AutomationId="NavEnvironment" AutomationProperties.Name="Environment">
+          <Grid ColumnDefinitions="26,*" ColumnSpacing="8"><TextBlock Text="▣" Foreground="{DynamicResource AccentInk}" FontSize="19" /><TextBlock Grid.Column="1" Text="Environment" VerticalAlignment="Center" /></Grid>
+        </ListBoxItem>
+<ListBoxItem AutomationProperties.AutomationId="NavAlgorithms" AutomationProperties.Name="Algorithms">
+          <Grid ColumnDefinitions="26,*" ColumnSpacing="8"><TextBlock Text="◇" Foreground="{DynamicResource AccentInk}" FontSize="19" /><TextBlock Grid.Column="1" Text="Algorithms" VerticalAlignment="Center" /></Grid>
+        </ListBoxItem>
+<ListBoxItem AutomationProperties.AutomationId="NavTLSmatrix" AutomationProperties.Name="TLS matrix">
+          <Grid ColumnDefinitions="26,*" ColumnSpacing="8"><TextBlock Text="⌘" Foreground="{DynamicResource AccentInk}" FontSize="19" /><TextBlock Grid.Column="1" Text="TLS matrix" VerticalAlignment="Center" /></Grid>
+        </ListBoxItem>
+<ListBoxItem AutomationProperties.AutomationId="NavFindings" AutomationProperties.Name="Findings">
+          <Grid ColumnDefinitions="26,*" ColumnSpacing="8"><TextBlock Text="≡" Foreground="{DynamicResource AccentInk}" FontSize="19" /><TextBlock Grid.Column="1" Text="Findings" VerticalAlignment="Center" /></Grid>
+        </ListBoxItem>
+<ListBoxItem AutomationProperties.AutomationId="NavHistory" AutomationProperties.Name="History">
+          <Grid ColumnDefinitions="26,*" ColumnSpacing="8"><TextBlock Text="↺" Foreground="{DynamicResource AccentInk}" FontSize="19" /><TextBlock Grid.Column="1" Text="History" VerticalAlignment="Center" /></Grid>
+        </ListBoxItem>
+<ListBoxItem AutomationProperties.AutomationId="NavReports" AutomationProperties.Name="Reports">
+          <Grid ColumnDefinitions="26,*" ColumnSpacing="8"><TextBlock Text="▤" Foreground="{DynamicResource AccentInk}" FontSize="19" /><TextBlock Grid.Column="1" Text="Reports" VerticalAlignment="Center" /></Grid>
+        </ListBoxItem>
+<ListBoxItem AutomationProperties.AutomationId="NavSettings" AutomationProperties.Name="Settings">
+          <Grid ColumnDefinitions="26,*" ColumnSpacing="8"><TextBlock Text="⚙" Foreground="{DynamicResource AccentInk}" FontSize="19" /><TextBlock Grid.Column="1" Text="Settings" VerticalAlignment="Center" /></Grid>
+        </ListBoxItem>
+      </ListBox>
+    </Border>
+    <ScrollViewer x:Name="PageScroll" Grid.Row="1" Grid.Column="1" Padding="24,20" HorizontalScrollBarVisibility="Disabled">
+      <Grid>
+        <StackPanel x:Name="OverviewPage" IsVisible="true" Spacing="16">
+<TextBlock Classes="title" Text="Cryptographic readiness" TextWrapping="Wrap" />
+<TextBlock Classes="muted" Text="{Binding SystemDescription}" TextWrapping="Wrap" />
+
+<Border Classes="card">
+  <StackPanel Spacing="5">
+    <TextBlock Classes="section" Text="{Binding State}" TextWrapping="Wrap" />
+    <TextBlock AutomationProperties.AutomationId="DependencyStatus" Classes="muted" Text="{Binding Dependency}" TextWrapping="Wrap" />
+  </StackPanel>
+</Border>
+<ItemsControl ItemsSource="{Binding Cards}">
+  <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+  <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:ReadinessCard">
+    <Border Classes="card" Margin="0,0,9,9">
+      <StackPanel Spacing="6"><TextBlock Classes="muted" Text="{Binding Label}" TextWrapping="Wrap" />
+        <TextBlock Classes="section" Classes.good="{Binding Good}" Classes.bad="{Binding Bad}" Text="{Binding Value}" />
+      </StackPanel>
+    </Border>
+  </DataTemplate></ItemsControl.ItemTemplate>
+</ItemsControl>
+<Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+  <TextBlock Classes="section" Text="TLS authentication controls" TextWrapping="Wrap" />
+  <TextBlock Grid.Column="1" Classes="muted" Text="Verified / recorded" />
+</Grid>
+<ItemsControl ItemsSource="{Binding Controls}">
+  <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:ControlSummary">
+    <StackPanel Spacing="4" Margin="0,5,0,9">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <TextBlock Classes="" Text="{Binding Label}" TextWrapping="Wrap" />
+        <TextBlock Grid.Column="1" Classes.good="{Binding Good}" Classes.bad="{Binding Bad}" Text="{Binding Count}" />
+      </Grid>
+      <ProgressBar Classes.good="{Binding Good}" Classes.bad="{Binding Bad}" Value="{Binding Ratio}" Maximum="100" Height="4" AutomationProperties.Name="{Binding Note}" />
+      <TextBlock Classes="muted" Text="{Binding Note}" TextWrapping="Wrap" />
+    </StackPanel>
+  </DataTemplate></ItemsControl.ItemTemplate>
+</ItemsControl>
+<TextBlock Classes="muted" Text="{Binding AssessmentSummary}" TextWrapping="Wrap" />
+<Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+<Button AutomationProperties.AutomationId="OverviewQuick" Content="Quick assessment" Click="Quick" Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" IsEnabled="{Binding CanAssess}"/>
+<Button AutomationProperties.AutomationId="OverviewFull" Content="Full assessment" Click="Full" Grid.Column="1" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" IsEnabled="{Binding CanAssess}"/>
+</Grid>
+
+</StackPanel><StackPanel x:Name="AssessmentPage" IsVisible="false" Spacing="16">
+<TextBlock Classes="title" Text="Run an assessment" TextWrapping="Wrap" />
+<TextBlock Classes="muted" Text="Choose quick inventory or a full run with cryptographic and interoperability probes." TextWrapping="Wrap" />
+
+<Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+<Button AutomationProperties.AutomationId="QuickAssessment" Content="Quick assessment" Click="Quick" Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" IsEnabled="{Binding CanAssess}"/>
+<Button AutomationProperties.AutomationId="FullAssessment" Content="Full assessment" Click="Full" Grid.Column="1" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" IsEnabled="{Binding CanAssess}"/>
+</Grid>
+<CheckBox Content="Native only for this run" IsChecked="{Binding NativeOnly}" IsEnabled="{Binding Idle}" />
+<StackPanel Orientation="Horizontal" Spacing="10">
+<Button AutomationProperties.AutomationId="MachineAssessment" Content="Authorize machine-key assessment" Click="Machine" IsVisible="{Binding CanUseMachineKeys}" IsEnabled="{Binding CanAssess}"/>
+<Button AutomationProperties.AutomationId="CancelAssessment" Content="Cancel" Click="Cancel" IsEnabled="{Binding Busy}"/>
+<Button AutomationProperties.AutomationId="CreateWorkspace" Content="Set up workspace" Click="Setup" IsVisible="{Binding WorkspaceNeedsConsent}" IsEnabled="{Binding Idle}"/>
+</StackPanel>
+<Border Classes="card"><StackPanel Spacing="8">
+  <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="section" Text="{Binding Stage}" TextWrapping="Wrap" /><TextBlock Grid.Column="1" Text="{Binding Elapsed}" Classes="muted" /></Grid>
+  <TextBlock AutomationProperties.AutomationId="ProbeContext" Classes="" Text="{Binding Context}" TextWrapping="Wrap" />
+  <ProgressBar IsIndeterminate="True" IsVisible="{Binding Busy}" AutomationProperties.Name="Operation in progress" />
+  <TextBlock Classes="" Text="{Binding State}" TextWrapping="Wrap" />
+  <TextBlock Classes="muted" Text="{Binding Dependency}" TextWrapping="Wrap" />
+  <TextBlock Classes="muted" Text="{Binding ReportLocation}" TextWrapping="Wrap" />
+</StackPanel></Border>
+<TextBlock Classes="section" Text="Live observations" TextWrapping="Wrap" />
+<ListBox Height="310" ItemsSource="{Binding Events}" AutomationProperties.AutomationId="LiveObservations" />
+
+</StackPanel><StackPanel x:Name="EnvironmentPage" IsVisible="false" Spacing="16">
+<TextBlock Classes="title" Text="Environment" TextWrapping="Wrap" />
+<TextBlock Classes="muted" Text="Platform, workspace and dependency evidence collected from this process." TextWrapping="Wrap" />
+
+<ContentControl Content="{Binding Environment}">
+  <ContentControl.ContentTemplate><DataTemplate x:DataType="vm:EvidenceBrowser"><views:EvidenceView /></DataTemplate></ContentControl.ContentTemplate>
+</ContentControl>
+</StackPanel><StackPanel x:Name="AlgorithmsPage" IsVisible="false" Spacing="16">
+<TextBlock Classes="title" Text="Cryptographic algorithms" TextWrapping="Wrap" />
+<TextBlock Classes="muted" Text="Readiness levels displayed by algorithm, variant and evidence scope. A dash indicates missing evidence." TextWrapping="Wrap" />
+
+<Grid ColumnDefinitions="*,200" ColumnSpacing="12">
+  <TextBox AutomationProperties.AutomationId="AlgorithmSearch" PlaceholderText="Filter algorithms, providers, or identifiers" Text="{Binding Algorithms.Search}" />
+  <ComboBox Grid.Column="1" AutomationProperties.Name="Algorithm sort order" ItemsSource="{Binding Algorithms.Sorts}" SelectedItem="{Binding Algorithms.Sort}" HorizontalAlignment="Stretch" />
+</Grid>
+<TextBlock Classes="muted" Text="{Binding Algorithms.Count}" TextWrapping="Wrap" />
+<Grid ColumnDefinitions="2.3*,1*,1*,1*,1*,1*" Margin="8,0">
+  <TextBlock Classes="muted" Text="Algorithm / scope" TextWrapping="Wrap" />
+  <TextBlock Grid.Column="1" Text="Available" Classes="muted" TextWrapping="Wrap" />
+<TextBlock Grid.Column="2" Text="Registered" Classes="muted" TextWrapping="Wrap" />
+<TextBlock Grid.Column="3" Text="Enabled" Classes="muted" TextWrapping="Wrap" />
+<TextBlock Grid.Column="4" Text="Operational" Classes="muted" TextWrapping="Wrap" />
+<TextBlock Grid.Column="5" Text="Interoperable" Classes="muted" TextWrapping="Wrap" />
+</Grid>
+<ListBox Height="320" ItemsSource="{Binding Algorithms.Rows}" SelectedItem="{Binding Algorithms.Selected}" AutomationProperties.AutomationId="AlgorithmRows">
+  <ListBox.ItemTemplate><DataTemplate x:DataType="vm:ReadinessRow">
+    <Grid ColumnDefinitions="2.3*,1*,1*,1*,1*,1*" ColumnSpacing="4">
+      <StackPanel><TextBlock Classes="" Text="{Binding Name}" TextWrapping="Wrap" /><TextBlock Classes="muted" Text="{Binding Scope}" TextWrapping="Wrap" /></StackPanel>
+      <TextBlock Grid.Column="1" Text="{Binding Available}" TextWrapping="Wrap" />
+<TextBlock Grid.Column="2" Text="{Binding Registered}" TextWrapping="Wrap" />
+<TextBlock Grid.Column="3" Text="{Binding Enabled}" TextWrapping="Wrap" />
+<TextBlock Grid.Column="4" Text="{Binding Operational}" TextWrapping="Wrap" />
+<TextBlock Grid.Column="5" Text="{Binding Interoperable}" TextWrapping="Wrap" />
+    </Grid>
+  </DataTemplate></ListBox.ItemTemplate>
+</ListBox>
+<Expander Header="Technical evidence for selected algorithm" IsExpanded="True" HorizontalAlignment="Stretch">
+  <TextBox AutomationProperties.AutomationId="AlgorithmDetails" Text="{Binding Algorithms.Selected.Detail}" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" MaxHeight="240" />
+</Expander>
+
+</StackPanel>
+        <StackPanel x:Name="TlsPage" IsVisible="false" Spacing="16">
+<TextBlock Classes="title" Text="TLS interoperability" TextWrapping="Wrap" />
+<TextBlock Classes="muted" Text="Filter by algorithm, provider, client, server, protocol or classification. Select a row to compare requested, advertised and observed parameters. QNT-023 remains unresolved." TextWrapping="Wrap" />
+
+<ContentControl Content="{Binding Tls}">
+  <ContentControl.ContentTemplate><DataTemplate x:DataType="vm:EvidenceBrowser"><views:EvidenceView /></DataTemplate></ContentControl.ContentTemplate>
+</ContentControl>
+</StackPanel>
+        <StackPanel x:Name="FindingsPage" IsVisible="false" Spacing="16">
+<TextBlock Classes="title" Text="Findings" TextWrapping="Wrap" />
+<TextBlock Classes="muted" Text="Search observations and select a row for native errors, recovery and supporting evidence. Diagnostic incompatibilities are assessment findings." TextWrapping="Wrap" />
+
+<ContentControl Content="{Binding Findings}">
+  <ContentControl.ContentTemplate><DataTemplate x:DataType="vm:EvidenceBrowser"><views:EvidenceView /></DataTemplate></ContentControl.ContentTemplate>
+</ContentControl>
+</StackPanel>
+        <StackPanel x:Name="HistoryPage" IsVisible="false" Spacing="16">
+<TextBlock Classes="title" Text="Assessment history" TextWrapping="Wrap" />
+<TextBlock Classes="muted" Text="Select a saved assessment to open, or compare evidence from two runs." TextWrapping="Wrap" />
+
+<ListBox Height="230" ItemsSource="{Binding History}" SelectedItem="{Binding Selected}" AutomationProperties.AutomationId="HistoryRows">
+  <ListBox.ItemTemplate><DataTemplate x:DataType="vm:HistoryRow">
+    <StackPanel Spacing="2"><TextBlock Classes="section" Text="{Binding Label}" TextWrapping="Wrap" /><TextBlock Classes="muted" Text="{Binding Duration}" TextWrapping="Wrap" /><TextBlock Classes="muted" Text="{Binding Summary}" TextWrapping="Wrap" /></StackPanel>
+  </DataTemplate></ListBox.ItemTemplate>
+</ListBox>
+<Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+  <Button AutomationProperties.AutomationId="OpenAssessment" Content="Open selected" Click="OpenAssessment" />
+  <ComboBox Grid.Column="1" ItemsSource="{Binding History}" SelectedItem="{Binding CompareWith}" PlaceholderText="Select a comparison baseline" AutomationProperties.Name="Comparison baseline" HorizontalAlignment="Stretch">
+    <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:HistoryRow"><TextBlock Classes="" Text="{Binding Label}" TextWrapping="Wrap" /></DataTemplate></ComboBox.ItemTemplate>
+  </ComboBox>
+  <Button AutomationProperties.AutomationId="CompareAssessments" Content="Compare" Click="Compare" Grid.Column="2" IsEnabled="{Binding Idle}"/>
+</Grid>
+<TextBox Text="{Binding Comparison}" TextWrapping="Wrap" IsReadOnly="True" AcceptsReturn="True" MaxHeight="280" AutomationProperties.AutomationId="Comparison" />
+
+</StackPanel><StackPanel x:Name="ReportsPage" IsVisible="false" Spacing="16">
+<TextBlock Classes="title" Text="Assessment reports" TextWrapping="Wrap" />
+<TextBlock Classes="muted" Text="Private evidence stays local. Use a sanitized export when you intend to share results." TextWrapping="Wrap" />
+
+<TextBlock Classes="" Text="{Binding AssessmentSummary}" TextWrapping="Wrap" />
+<TextBlock Classes="section" Text="Private local files" TextWrapping="Wrap" />
+<WrapPanel><Button AutomationProperties.AutomationId="LocalHtml" Content="Local HTML" Click="OpenLocal" /><Button AutomationProperties.AutomationId="LocalJson" Content="JSON evidence" Click="OpenJson" /><Button AutomationProperties.AutomationId="LocalCsv" Content="TLS CSV" Click="OpenCsv" /><Button AutomationProperties.AutomationId="OpenFolder" Content="Containing folder" Click="OpenFolder" /></WrapPanel>
+<TextBlock Classes="section" Text="Sanitized reports" TextWrapping="Wrap" />
+<WrapPanel><Button AutomationProperties.AutomationId="PublicHtml" Content="Sanitized HTML" Click="OpenPublic" /><Button AutomationProperties.AutomationId="ExportReport" Content="Export sanitized…" Click="Export" Classes="primary" IsEnabled="{Binding Idle}"/></WrapPanel>
+<TextBlock Classes="muted" Text="{Binding ReportLocation}" TextWrapping="Wrap" />
+
+</StackPanel><StackPanel x:Name="SettingsPage" IsVisible="false" Spacing="16">
+<TextBlock Classes="title" Text="Settings and maintenance" TextWrapping="Wrap" />
+<TextBlock Classes="muted" Text="Choose a local workspace, dependency mode, and appearance." TextWrapping="Wrap" />
+
+<Border Classes="card" IsEnabled="{Binding Idle}"><StackPanel Spacing="12">
+  <TextBlock Classes="section" Text="Workspace" TextWrapping="Wrap" />
+  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8"><TextBox Text="{Binding Workspace}" AutomationProperties.AutomationId="WorkspacePath" /><Button AutomationProperties.AutomationId="BrowseWorkspace" Content="Browse…" Click="BrowseWorkspace" Grid.Column="1"/></Grid>
+  <TextBlock Classes="section" Text="OpenSSL" TextWrapping="Wrap" />
+  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8"><TextBox Text="{Binding OpenSsl}" PlaceholderText="Automatic discovery" AutomationProperties.AutomationId="OpenSslPath" /><Button AutomationProperties.AutomationId="BrowseOpenSsl" Content="Browse…" Click="BrowseOpenSsl" Grid.Column="1"/></Grid>
+  <CheckBox Content="Native only" IsChecked="{Binding NativeOnly}" AutomationProperties.AutomationId="NativeOnly" />
+  <Grid ColumnDefinitions="Auto,230" ColumnSpacing="12"><TextBlock Classes="section" Text="Appearance" TextWrapping="Wrap" /><ComboBox Grid.Column="1" ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme}" HorizontalAlignment="Stretch" AutomationProperties.AutomationId="Theme" /></Grid>
+  <WrapPanel><Button AutomationProperties.AutomationId="SaveSettings" Content="Apply settings" Click="ApplySettings" Classes="primary" IsEnabled="{Binding Idle}"/><Button AutomationProperties.AutomationId="Diagnose" Content="Refresh diagnostics" Click="Refresh" IsEnabled="{Binding Idle}"/><Button AutomationProperties.AutomationId="SettingsSetup" Content="Create workspace" Click="Setup" IsVisible="{Binding WorkspaceNeedsConsent}" IsEnabled="{Binding Idle}"/></WrapPanel>
+</StackPanel></Border>
+<TextBlock Classes="section" Text="Laboratory resources" TextWrapping="Wrap" />
+<Button AutomationProperties.AutomationId="RecoverKeys" Content="Recover abandoned keys" Click="Recover" IsEnabled="{Binding Idle}"/>
+<TextBlock Classes="muted" Text="{Binding Build}" TextWrapping="Wrap" />
+<WrapPanel><Button AutomationProperties.AutomationId="OpenDocs" Content="Documentation" Click="Documentation" /><Button AutomationProperties.AutomationId="OpenRepository" Content="Repository" Click="Repository" /></WrapPanel>
+
+</StackPanel>
+      </Grid>
+    </ScrollViewer>
+    <Border Grid.Row="2" Grid.ColumnSpan="2" Padding="16,9" Background="{DynamicResource Sidebar}"
+      BorderBrush="{DynamicResource Outline}" BorderThickness="0,1,0,0">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <TextBlock Text="{Binding StatusBar}" Classes="muted" TextTrimming="CharacterEllipsis" />
+        <TextBlock Grid.Column="1" Text="{Binding State}" AutomationProperties.AutomationId="OperationStatus" TextTrimming="CharacterEllipsis" />
+      </Grid>
+    </Border>
+  </Grid>
+</Window>

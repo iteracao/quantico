@@ -1,0 +1,66 @@
+<Application xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Quantico.Desktop.App" RequestedThemeVariant="Default">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="Canvas">#111827</SolidColorBrush>
+          <SolidColorBrush x:Key="Sidebar">#172131</SolidColorBrush>
+          <SolidColorBrush x:Key="Surface">#202D3E</SolidColorBrush>
+          <SolidColorBrush x:Key="Outline">#35465D</SolidColorBrush>
+          <SolidColorBrush x:Key="Ink">#F1F5FC</SolidColorBrush>
+          <SolidColorBrush x:Key="Muted">#AABBD0</SolidColorBrush>
+          <SolidColorBrush x:Key="AccentInk">#80BAFF</SolidColorBrush>
+          <SolidColorBrush x:Key="Good">#58E397</SolidColorBrush>
+          <SolidColorBrush x:Key="Warning">#FFD080</SolidColorBrush>
+          <SolidColorBrush x:Key="Bad">#FF969C</SolidColorBrush>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="Canvas">#F3F6FB</SolidColorBrush>
+          <SolidColorBrush x:Key="Sidebar">#E5EDF7</SolidColorBrush>
+          <SolidColorBrush x:Key="Surface">#FFFFFF</SolidColorBrush>
+          <SolidColorBrush x:Key="Outline">#C5D2E3</SolidColorBrush>
+          <SolidColorBrush x:Key="Ink">#172339</SolidColorBrush>
+          <SolidColorBrush x:Key="Muted">#4D617C</SolidColorBrush>
+          <SolidColorBrush x:Key="AccentInk">#194EA5</SolidColorBrush>
+          <SolidColorBrush x:Key="Good">#087644</SolidColorBrush>
+          <SolidColorBrush x:Key="Warning">#804B00</SolidColorBrush>
+          <SolidColorBrush x:Key="Bad">#AF2435</SolidColorBrush>
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
+  <Application.Styles>
+    <FluentTheme />
+    <Style Selector="Window">
+      <Setter Property="FontFamily" Value="Segoe UI" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="Background" Value="{DynamicResource Canvas}" />
+      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    </Style>
+    <Style Selector="TextBlock.muted"><Setter Property="Foreground" Value="{DynamicResource Muted}" /></Style>
+    <Style Selector="TextBlock.title">
+      <Setter Property="FontSize" Value="32" /><Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.section"><Setter Property="FontSize" Value="19" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
+    <Style Selector="TextBlock.good"><Setter Property="Foreground" Value="{DynamicResource Good}" /></Style>
+    <Style Selector="TextBlock.warning"><Setter Property="Foreground" Value="{DynamicResource Warning}" /></Style>
+    <Style Selector="TextBlock.bad"><Setter Property="Foreground" Value="{DynamicResource Bad}" /></Style>
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{DynamicResource Surface}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Outline}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="16,13" />
+    </Style>
+    <Style Selector="ProgressBar.good"><Setter Property="Foreground" Value="{DynamicResource Good}" /></Style>
+    <Style Selector="ProgressBar.bad"><Setter Property="Foreground" Value="{DynamicResource Bad}" /></Style>
+    <Style Selector="Button.primary">
+      <Setter Property="Background" Value="#245DCE" /><Setter Property="Foreground" Value="White" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button"><Setter Property="MinHeight" Value="36" /><Setter Property="Padding" Value="14,7" /></Style>
+    <Style Selector="ListBoxItem"><Setter Property="Padding" Value="10,8" /></Style>
+  </Application.Styles>
+</Application>

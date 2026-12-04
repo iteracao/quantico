@@ -67,3 +67,6 @@ artifacts/
 *.local.*
 appsettings.*.json
 launchSettings.json
+
+.quantico-operation.lock
+desktop-preferences.json

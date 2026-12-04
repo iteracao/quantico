@@ -46,3 +46,25 @@ jobs:
       - name: Validate both Windows x64 packages in native-only mode
         shell: powershell
         run: .\Test-Acceptance.ps1 -Mode Individual -NativeOnly -Test Doctor,Setup,Quick,Full,Report,Export,Cleanup,Arguments,Dependencies,Cancellation,Browser
+
+  desktop-acceptance:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build solution and verify desktop models
+        shell: powershell
+        run: |
+          dotnet build src/Quantico.slnx -c Release -warnaserror
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet run --project tests/DesktopTests -c Release --no-build
+      - name: Build both desktop packages and run native-only acceptance
+        shell: powershell
+        run: |
+          ./Build-DesktopDistribution.ps1
+          ./Build-DesktopDistribution.ps1 -SelfContained
+          ./tests/Test-DesktopAcceptance.ps1 -Package @(Get-ChildItem dist/quantico-desktop-*.zip | ForEach-Object FullName)

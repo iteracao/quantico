@@ -228,6 +228,14 @@ try
     }
     catch (OperationCanceledException) when (alreadyCancelled.IsCancellationRequested) { }
 
+    using (WorkspaceOperation.Open(root))
+    {
+        Require((await Invoke("assess", "--quick")).ExitCode == 3 && (await Invoke("cleanup")).ExitCode == 3,
+            "The CLI must reject assessment and cleanup while another process owns the workspace.");
+        Require(Directory.GetDirectories(Path.Combine(root, "local-evidence")).Length == 2,
+            "A conflicting operation must not write evidence.");
+    }
+
     var blocked = Path.Combine(root, "blocked");
     Directory.CreateDirectory(blocked);
     File.WriteAllText(Path.Combine(blocked, "public-reports"), "Synthetic output obstruction");

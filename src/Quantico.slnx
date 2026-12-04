@@ -2,4 +2,6 @@
   <Project Path="../QuantumDiagnostics.csproj" />
   <Project Path="Quantico.Core/Quantico.Core.csproj" />
   <Project Path="../tests/AssessmentTests/AssessmentTests.csproj" />
+  <Project Path="Quantico.Desktop/Quantico.Desktop.csproj" />
+  <Project Path="../tests/DesktopTests/DesktopTests.csproj" />
 </Solution>

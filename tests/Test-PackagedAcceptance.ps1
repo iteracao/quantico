@@ -18,6 +18,7 @@ else {
     $app = Join-Path $Workspace 'app'
     Expand-Archive -LiteralPath $Package -DestinationPath $app
 }
+$appExe = if ($Application) { (Resolve-Path -LiteralPath $Application).Path } else { Join-Path $app 'Quantico.exe' }
 $data = if ($DataDirectory) { $DataDirectory } else { Join-Path $Workspace 'data' }
 $profile = Join-Path $Workspace 'browser'
 Write-Host "Local acceptance workspace: $Workspace"
@@ -29,7 +30,7 @@ function Read-WorkerMessage([Diagnostics.Process]$Worker) {
 }
 
 function Test-Worker([string]$Version, [string]$Step) {
-    $start = [Diagnostics.ProcessStartInfo]::new((Join-Path $app 'Quantico.exe'))
+    $start = [Diagnostics.ProcessStartInfo]::new($appExe)
     $start.Arguments = '--openssl-worker "' + $openSslPath + '" ' + $Version + ' ECDSA'
     $start.UseShellExecute = $false
     $start.CreateNoWindow = $true
@@ -83,7 +84,7 @@ if ('Worker' -in $Checks) {
 
 if ('Tls' -notin $Checks -and 'Browser' -notin $Checks) { return }
 if (!$DataDirectory) {
-    & (Join-Path $app 'Quantico.exe') assess --full --openssl $openSslPath --data-dir $data
+    & $appExe assess --full --openssl $openSslPath --data-dir $data
     if ($LASTEXITCODE -notin 0, 1, 3) { throw "Packaged assessment failed with exit $LASTEXITCODE." }
 }
 $snapshot = Get-ChildItem (Join-Path $data 'local-evidence') -Recurse -Filter 'assessment.json' | Select-Object -First 1

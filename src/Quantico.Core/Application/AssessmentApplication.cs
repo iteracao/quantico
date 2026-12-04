@@ -51,11 +51,40 @@ public sealed class AssessmentApplication(ApplicationIdentity identity, OpenSslW
         if (machine && (quick || !request.MachineKeysAuthorized))
             return new(AssessmentStatus.AuthorizationRequired, []);
         var workspace = Normalize(request.Workspace);
+        FileStream? active = null;
+        try
+        {
+            if (Directory.Exists(workspace.Directory))
+                active = WorkspaceOperation.Open(workspace.Directory);
+        }
+        catch (IOException error) when (WorkspaceOperation.IsBusy(error))
+        {
+            return BusyWorkspace();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // Discovery records workspace accessibility using the existing evidence model.
+        }
+        using var existingOperation = active;
         var started = DateTimeOffset.UtcNow;
         var timer = Stopwatch.StartNew();
         var discovery = await Discover(workspace, machine, progress, cancellationToken).ConfigureAwait(false);
         var findings = discovery.Engine.Findings;
         var environment = discovery.Environment;
+        FileStream? createdOperation = null;
+        if (existingOperation is null && environment.WorkspaceWritable)
+        {
+            try
+            {
+                Directory.CreateDirectory(workspace.Directory);
+                createdOperation = WorkspaceOperation.Open(workspace.Directory);
+            }
+            catch (IOException error) when (WorkspaceOperation.IsBusy(error))
+            {
+                return BusyWorkspace();
+            }
+        }
+        using var ownedOperation = createdOperation;
         bool keyScopeAvailable = !machine || environment.IsElevated;
         if (!keyScopeAvailable)
             findings.Add(new("KeyGeneration", Verdict.ACCESS_DENIED,
@@ -99,9 +128,23 @@ public sealed class AssessmentApplication(ApplicationIdentity identity, OpenSslW
     {
         if (!OperatingSystem.IsWindows())
             return new(AssessmentStatus.PrerequisiteUnavailable, 0, 0);
-        var (removed, retained) = LabKeyLease.Recover(Path.Combine(Normalize(workspace).Directory, "key-leases"));
-        return new(retained == 0 ? AssessmentStatus.Success : AssessmentStatus.PrerequisiteUnavailable, removed, retained);
+        string directory = Normalize(workspace).Directory;
+        if (!Directory.Exists(directory))
+            return new(AssessmentStatus.Success, 0, 0);
+        try
+        {
+            using var operation = WorkspaceOperation.Open(directory);
+            var (removed, retained) = LabKeyLease.Recover(Path.Combine(directory, "key-leases"));
+            return new(retained == 0 ? AssessmentStatus.Success : AssessmentStatus.PrerequisiteUnavailable, removed, retained);
+        }
+        catch (IOException error) when (WorkspaceOperation.IsBusy(error))
+        {
+            return new(AssessmentStatus.PrerequisiteUnavailable, 0, 0);
+        }
     }
+
+    private static AssessmentResult BusyWorkspace() => new(AssessmentStatus.PrerequisiteUnavailable,
+        [new("Storage", Verdict.PREREQUISITE_MISSING, "Another assessment or recovery is using this workspace.")]);
 
     private static AssessmentWorkspace Normalize(AssessmentWorkspace workspace) =>
         workspace with { Directory = Path.GetFullPath(workspace.Directory) };
@@ -116,7 +159,7 @@ public sealed class AssessmentApplication(ApplicationIdentity identity, OpenSslW
         token.ThrowIfCancellationRequested();
         progress?.Report(new(AssessmentStage.Discovery, AssessmentProgressKind.StageStarted));
         var checks = new Prerequisites();
-        await checks.Inspect(workspace.OpenSslPath, token).ConfigureAwait(false);
+        await checks.Inspect(workspace.OpenSslPath, token, workspace.OpenSslEnabled).ConfigureAwait(false);
         var storage = CheckStorage(workspace.Directory);
         checks.Findings.Add(storage);
         var engine = new ReadinessEngine(checks, Path.Combine(workspace.Directory, "key-leases"), machine, workerHost, progress);
@@ -126,7 +169,7 @@ public sealed class AssessmentApplication(ApplicationIdentity identity, OpenSslW
         bool writable = storage.Status == Verdict.PASS;
         return (new(writable && checks.Loopback && checks.OpenSsl.Compatible ? AssessmentStatus.Success : AssessmentStatus.PrerequisiteUnavailable,
             checks.Findings.ToArray(), writable, checks.Loopback, checks.OpenSsl.Compatible, checks.OpenSsl.Version,
-            checks.Role == "Elevated"), engine);
+            checks.Role == "Elevated", checks.OpenSsl.Path), engine);
     }
 
     private static Finding CheckStorage(string path)

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Adds the portable Windows x64 Avalonia desktop app, shared workspace locking, typed progress and cancellation, local assessment history, and packaged desktop validation.
+
 - Extracts a shared .NET 10 assessment library with typed progress, consent, findings, history, cleanup, and privacy export services. Retains the existing CLI and worker protocol.
 
 - Adds a unified CLI acceptance harness for both Windows x64 package flavors, with isolated cancellation, opt-in machine-key validation, resource inventory checks, and offline JSON and HTML run reports.
