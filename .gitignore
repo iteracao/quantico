@@ -5,10 +5,7 @@
 **/obj/
 *.user
 *.suo
-/.env*
 *.log
-/tls-matrix-*/
-/tls-results-*/
 *.pfx
 *.p12
 *.key
@@ -20,3 +17,19 @@
 *.evtx
 *.pcap
 *.pcapng
+
+# Locally generated reports, evidence, and credentials
+public-reports/
+local-evidence/
+tls-matrix-*/
+tls-results-*/
+*-public-report.*
+*.etl
+*.dmp
+*.der
+*.csr
+*.jks
+*.keystore
+*.kdbx
+.env
+.env.*

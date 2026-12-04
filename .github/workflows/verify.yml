@@ -1,0 +1,30 @@
+name: Build and privacy checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_GENERATE_ASPNET_CERTIFICATE: 'false'
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Check publication boundaries
+        shell: pwsh
+        run: ./tests/Test-Publication.ps1
+      - name: Build
+        run: dotnet build -c Release -warnaserror
+      - name: Run synthetic privacy tests
+        shell: pwsh
+        run: ./tests/Test-Privacy.ps1

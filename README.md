@@ -70,6 +70,12 @@ Both scripts accept `-OpenSslPath`. The matrix writes a CSV, native probes, clie
 
 The toolkit does not change Windows feature flags, certificate permissions, registry settings, or IIS configuration. Generated logs can contain account names, certificate identifiers, machine metadata, and event payloads. Treat them as local evidence, and share only redacted copies. See [SECURITY.md](SECURITY.md).
 
+## Shareable reports
+
+Use `--export-public <evidence-file> <new-report-file>` to create a sanitized local CSV, JSON, Markdown, HTML, or tab-separated text report. The matrix runner supports an explicit `-PublicReportPath`. The exporter keeps local evidence intact, projects an allowlisted schema, replaces designated certificate and key-container identifiers with report-scoped aliases, and blocks unsafe output. Created reports stay local until you explicitly share them.
+
+See the [privacy model](PRIVACY.md) for supported input schemas, guarantees, and limitations, and the [roadmap](ROADMAP.md) for planned coverage. Run the synthetic tests after a release build with `pwsh -NoProfile -File ./tests/Test-Privacy.ps1`.
+
 ## License
 
 [MIT](LICENSE)

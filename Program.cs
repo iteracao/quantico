@@ -6,9 +6,13 @@ using System.Runtime.InteropServices;
 using System.Security.Authentication;
 using System.Security.Cryptography.X509Certificates;
 
+if (args is ["--export-public", var evidencePath, var reportPath])
+    return PrivacyReport.Run(evidencePath, reportPath);
+
 if (args is ["--help"] or ["-h"])
 {
     Console.WriteLine("QuantumDiagnostics --list | [--native] --thumbprint <40-digit certificate thumbprint>");
+    Console.WriteLine("QuantumDiagnostics --export-public <evidence-file> <new-report-file>");
     return 0;
 }
 

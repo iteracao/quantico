@@ -4,6 +4,7 @@ param(
     [ValidatePattern('^[0-9A-Fa-f]{40}$')][string]$WindowsMldsaThumbprint,
     [ValidatePattern('^[0-9A-Fa-f]{40}$')][string]$OpenSslMldsaThumbprint,
     [string]$OpenSslPath = 'openssl.exe',
+    [string]$PublicReportPath,
     [switch]$DecodeOnly,
     [string]$TracePath
 )
@@ -143,8 +144,7 @@ foreach ($certificate in $certificates) {
 
             $events = @(Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Schannel'; StartTime=$start; EndTime=(Get-Date)} -ErrorAction SilentlyContinue)
             $matchedEvents = @($events | Where-Object { $_.Message -match "\bPID:\s*$serverId\b" -or $_.ToXml() -match ('<Data Name=''CallerProcessId''>{0}</Data>' -f $serverId) })
-            $events | ForEach-Object { $_.ToXml() } | Set-Content -Encoding utf8 "$stem-events-window.log"
-            $matchedEvents | Format-List TimeCreated,Id,RecordId,Message | Out-File -Encoding utf8 "$stem-events.log"
+            $matchedEvents | Format-List TimeCreated,Id,RecordId | Out-File -Encoding utf8 "$stem-events.log"
             $serverLines = Get-Content -LiteralPath "$stem-server.log"
             $result = [PSCustomObject]@{
                 Authentication=$certificate.Name; Thumbprint=$certificate.Thumbprint; Group=$group; CipherSuite=$suite
@@ -160,3 +160,9 @@ foreach ($certificate in $certificates) {
     }
 }
 Write-Host "Matrix saved to $folder"
+if ($PublicReportPath) {
+    $matrixPath = Join-Path $folder 'matrix.csv'
+    $outputPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($PublicReportPath)
+    & $dotnet $app --export-public $matrixPath $outputPath
+    if ($LASTEXITCODE -ne 0) { throw 'Public report export was blocked. Local evidence was preserved.' }
+}
