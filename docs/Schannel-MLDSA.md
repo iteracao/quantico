@@ -45,15 +45,13 @@ The current Schannel group list starts with `x25519_mlkem768`, consistent with t
 
 The Schannel System log recorded events 36867 and 36868 for the RSA credential. CAPI2 Operational, CNG Analytic, and Schannel Perf were disabled. The enabled NCrypt Operational channel returned no events in the sampled window. Installed module versions were `schannel.dll` 10.0.26100.1, `ncrypt.dll` 10.0.26100.1591, `ncryptprov.dll` 10.0.26100.9949, and `bcryptprimitives.dll` 10.0.26100.10068. The checked System32 path did not contain a standalone `symcrypt.dll`. These file observations do not establish which algorithms the running Schannel provider can use.
 
-The next discriminating test is to run the same read-only probes under the elevated or original key-creation identity. A successful key open there would establish an identity-dependent difference. If the key remains unavailable, determining whether the original container still exists or restoring the certificate and matching private key from its original source requires access to the key-creation context or backup. No key permissions, certificates, registry settings, or logging configuration were changed in this follow-up.
-
 ### Administrator-session comparison
 
-An initial desktop run at 23:43 on 2026-12-03 repeated the desktop results. RSA passed inbound Schannel acquisition, private-key acquisition, signing, and verification. Both ML-DSA certificates returned `0x8009030D` from inbound Schannel with either protocol configuration and `0x80090016` from silent certificate key acquisition and direct named-key opens in both scopes. The transcript identifies the account but does not print the token elevation state. The earlier administrator `certutil` signature successes were reported separately. A same-session comparison of ordinary and silent `certutil` against the exact thumbprints would help distinguish an interaction requirement from differences in key lookup or session context. No new handshake was run because the native ML-DSA key acquisition still failed.
+An initial run at 23:43 on 2026-12-03 repeated the desktop results. RSA passed inbound Schannel acquisition, private-key acquisition, signing, and verification. Both ML-DSA certificates returned `0x8009030D` from inbound Schannel with either protocol configuration and `0x80090016` from silent certificate key acquisition and direct named-key opens in both scopes. The transcript records the account. Token elevation is unknown for this run.
 
 ### Confirmed administrator certutil results
 
-A separate run confirmed an administrator token and supplied results for both exact ML-DSA-65 thumbprints. Ordinary and silent certutil signing passed in all four cases, and both keys had persisted unique container names through the Microsoft Software Key Storage Provider. This establishes that these keys exist and can sign silently in that elevated certutil context. The earlier QuantumDiagnostics transcript did not record its token status. Native mode now reports AdministratorToken so the two executable paths can be compared from the same verified shell. If Schannel still returns 0x8009030D with a usable key, capture the same-token TLS result to determine whether the difference persists through SslStream.
+In a verified administrator session, both ML-DSA-65 certificates passed ordinary and silent `certutil` signing. Both keys had persisted unique container names through the Microsoft Software Key Storage Provider.
 
 ### Verified elevated QuantumDiagnostics result
 
@@ -63,7 +61,7 @@ At 23:45 on 2026-12-03, both ML-DSA-65 probes logged `AdministratorToken=True`. 
 
 At 23:47 on 2026-12-03, the administrator-run `Test-MldsaTls.ps1` tested both ML-DSA-65 certificates with OpenSSL restricted to TLS 1.3, `X25519MLKEM768`, `TLS_AES_256_GCM_SHA384`, and `mldsa65`. Both listeners accepted the TCP connection and failed the TLS handshake. The server logs show `SEC_E_ALGORITHM_MISMATCH` (`0x80090331`) from `SslStream` authentication, and OpenSSL received alert 70 (`protocol_version`) and exited 1 in both runs. The client explicitly offered TLS 1.3. The alert does not establish that the TLS version itself was the cause. The earlier confirmed elevated native run succeeded at private-key and Schannel credential acquisition. These results identify a separate failure during handshake negotiation and reproduce the previously reported IIS status without IIS or HTTP.sys.
 
-The raw client and server logs are in `the local handshake output directory`. These two probes fix the group, cipher, and signature scheme together. They do not establish which handshake constraint triggered the error.
+These two probes fixed the group, cipher, and signature scheme. The trigger remains unknown.
 
 The Schannel System log recorded events 36867 and 36868 for each ML-DSA server credential, followed by 36874. Event 36874 explicitly identifies the request as TLS 1.3 and reports no common cipher suite. The earlier RSA control negotiated the same AES-256-GCM suite and hybrid group. The event describes the failed ML-DSA combination; it does not identify which compatibility check removed it from consideration.
 

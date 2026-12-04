@@ -15,7 +15,7 @@ The shared assessment and reporting API and the separate CLI adapter passed inde
 
 ## Phase III complete: Desktop application and reporting
 
-The desktop app consumes the shared assessment and reporting API. Phase III delivers saved assessment context, recorded coverage and independently styled verdicts, including exclusions and missing dependencies. Desktop and offline HTML use the same classification colors and native error decoding. Follow-up review covers presentation under different DPI settings and historical evidence combinations.
+The desktop app consumes the shared assessment and reporting API. Phase III delivers saved assessment context, recorded coverage and independently styled verdicts, including exclusions and missing dependencies. Desktop and offline HTML use the same classification colors and native error decoding.
 
 Phase III tracks the following integration requirements:
 
@@ -30,7 +30,7 @@ Phase III tracks the following integration requirements:
 
 ## Branding and licensing consolidation
 
-Consistent product and attribution metadata, offline licence access, a public screenshot gallery, and portable redistribution notices establish the next review baseline.
+QUANTICO uses consistent product and attribution metadata and provides offline licence access, a public screenshot gallery, and portable redistribution notices.
 
 ## Public technical preview
 

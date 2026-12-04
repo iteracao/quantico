@@ -31,5 +31,3 @@ The desktop and report examples use **synthetic demonstration data**. They illus
 ![Offline sanitized HTML dashboard with synthetic observation counts](assets/screenshots/sanitized-report.png)
 
 ![About QUANTICO with corporate attribution and the embedded MIT licence](assets/screenshots/about.png)
-
-The [repository banner](assets/branding/repository-banner.png) and [social preview](assets/branding/social-preview.png) use the existing QUANTICO shield and palette. To set the preview on GitHub, open repository **Settings ? General ? Social preview ? Edit ? Upload an image** and select social-preview.png.

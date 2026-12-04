@@ -226,7 +226,10 @@ The portable packages target Windows x64 and .NET 10. The framework-dependent pa
 
 ## Project documentation and contributions
 
-[Desktop guide](docs/Desktop.md) ? [Portable quick start](docs/Portable.md) ? [CLI acceptance](docs/CLI-Acceptance.md) ? [Shared engine](docs/Shared-Assessment-Engine.md) ? [Screenshot gallery](docs/Screenshots.md) ? [Roadmap](ROADMAP.md) ? [Privacy](PRIVACY.md) ? [Security](SECURITY.md) ? [Contributing](CONTRIBUTING.md)
+- [Desktop guide](docs/Desktop.md) and [portable quick start](docs/Portable.md)
+- [CLI acceptance](docs/CLI-Acceptance.md) and [shared assessment engine](docs/Shared-Assessment-Engine.md)
+- [Screenshot gallery](docs/Screenshots.md) and [roadmap](ROADMAP.md)
+- [Privacy](PRIVACY.md), [security](SECURITY.md), and [contributing](CONTRIBUTING.md)
 
 ## Authorship and licence
 

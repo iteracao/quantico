@@ -37,7 +37,7 @@ DiagnoseAsync returns provider, dependency, storage, and loopback findings. Init
 
 Progress carries typed stage, finding, certificate-profile, and TLS-case updates. Profile indices are one-based. TLS cases can appear as immediate progress and subsequently as findings. Use the returned findings as the final evidence because later steps can correlate events or add cleanup details. The current mode and stage let a host render planned work. Cancellation before the probes propagates as OperationCanceledException. Cancellation during full probes preserves completed evidence and returns Cancelled when a report can be written. Recovery remains an explicit operation and reports both removed and retained leases.
 
-History exposes local assessment and dashboard paths for comparison. Report reads and exports are local filesystem operations. ExportLatest and ExportEvidence use the same allowlist and overwrite protection as the CLI. Keep local findings private and use the sanitized export when sharing. A future desktop app can use the typed results, progress and consent callbacks without launching the CLI for assessment or parsing its output.
+History exposes local assessment and dashboard paths for comparison. Report reads and exports are local filesystem operations. ExportLatest and ExportEvidence use the same allowlist and overwrite protection as the CLI. Keep local findings private and use the sanitized export when sharing.
 
 The evidence schemas, CLI exit codes and OpenSSL worker protocol remain compatible. QNT-023 is still an unresolved research finding. The engine does not broaden cryptographic support, change existing system configuration, or upload evidence.
 
