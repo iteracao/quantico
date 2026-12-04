@@ -13,7 +13,7 @@ public sealed class AssessmentReports(ApplicationIdentity identity)
     };
 
     internal (AssessmentHistoryEntry Entry, ExportResult PublicExport) Write(string root, List<Finding> findings,
-        DateTimeOffset started, long durationMs)
+        DateTimeOffset started, long durationMs, AssessmentMode mode, bool openSslEnabled, bool interrupted)
     {
         string id = "assessment-" + DateTimeOffset.UtcNow.ToString("yyyyMMdd-HHmmssfff") + "-" +
             Guid.NewGuid().ToString("N")[..8];
@@ -22,7 +22,9 @@ public sealed class AssessmentReports(ApplicationIdentity identity)
         string local = Path.Combine(path, "assessment.json");
         var metadata = new Finding("AssessmentMetadata", Verdict.PASS, "Run timing covers prerequisite and assessment probes.",
             AssessmentId: id, ApplicationVersion: identity.Version, ApplicationBuild: identity.ShortRevision, StartedUtc: started.ToString("O"),
-            CompletedUtc: DateTimeOffset.UtcNow.ToString("O"), DurationMs: durationMs.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            CompletedUtc: DateTimeOffset.UtcNow.ToString("O"), DurationMs: durationMs.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            RunMode: mode.ToString(), ExecutionMode: openSslEnabled ? "Windows + OpenSSL" : "Native only",
+            RunCompletion: interrupted ? "Interrupted" : "Finished");
         Finding[] records = [metadata, .. findings];
         var json = JsonSerializer.Serialize(records, Json);
         var rows = JsonSerializer.Deserialize<Dictionary<string, string>[]>(json, Json)!;

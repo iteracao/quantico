@@ -116,7 +116,7 @@ internal sealed class ReadinessEngine(Prerequisites checks, string manifest, boo
         ReportProbeFindings(ref reported);
         if (!allowLabKeys)
         {
-            Findings.Add(new("Certificate", Verdict.PREREQUISITE_MISSING,
+            Findings.Add(new("Certificate", checks.OpenSslEnabled ? Verdict.PREREQUISITE_MISSING : Verdict.SKIPPED,
                 "Laboratory certificates require a writable workspace and the requested key scope.",
                 Level: "Operational"));
             return;
@@ -152,8 +152,10 @@ internal sealed class ReadinessEngine(Prerequisites checks, string manifest, boo
         bool openSsl = origin == "OpenSSL";
         if (openSsl && !checks.OpenSsl.Compatible)
         {
-            Findings.Add(new("Certificate", Verdict.PREREQUISITE_MISSING,
-                "Install or specify OpenSSL 3.5 or later for independent certificate generation.",
+            Findings.Add(new("Certificate", checks.OpenSslEnabled ? Verdict.PREREQUISITE_MISSING : Verdict.SKIPPED,
+                checks.OpenSslEnabled
+                    ? "Install or specify OpenSSL 3.5 or later for independent certificate generation."
+                    : "OpenSSL certificate generation skipped (native only).",
                 algorithm, "Operational", origin));
             return;
         }
@@ -214,8 +216,10 @@ internal sealed class ReadinessEngine(Prerequisites checks, string manifest, boo
                     token.ThrowIfCancellationRequested();
                     if (!checks.Loopback || !checks.OpenSsl.Compatible || privateKey != 0 || credential != 0)
                     {
-                        Findings.Add(new("TlsHandshake", Verdict.PREREQUISITE_MISSING,
-                            "TLS requires a usable key and credential, IPv4 loopback, and a compatible OpenSSL peer.",
+                        Findings.Add(new("TlsHandshake", checks.OpenSslEnabled ? Verdict.PREREQUISITE_MISSING : Verdict.SKIPPED,
+                            checks.OpenSslEnabled
+                                ? "TLS requires a usable key and credential, IPv4 loopback, and a compatible OpenSSL peer."
+                                : "OpenSSL peer handshake skipped (native only).",
                             algorithm, "Interoperable", origin, group, suite, Protocol: "TLS 1.3", RequestedSignature: scheme,
                             Provider: "Windows CNG", TlsClient: "OpenSSL", TlsServer: "Schannel"));
                         continue;
@@ -391,8 +395,10 @@ internal sealed class ReadinessEngine(Prerequisites checks, string manifest, boo
     {
         if (!checks.Loopback || !checks.OpenSsl.Compatible)
         {
-            Findings.Add(new("OpenSslControl", Verdict.PREREQUISITE_MISSING,
-                "This independent control requires IPv4 loopback and OpenSSL 3.5 or later.",
+            Findings.Add(new("OpenSslControl", checks.OpenSslEnabled ? Verdict.PREREQUISITE_MISSING : Verdict.SKIPPED,
+                checks.OpenSslEnabled
+                    ? "This independent control requires IPv4 loopback and OpenSSL 3.5 or later."
+                    : "OpenSSL positive controls skipped (native only).",
                 Origin: "OpenSSL", TlsClient: "OpenSSL", TlsServer: "OpenSSL"));
             return;
         }

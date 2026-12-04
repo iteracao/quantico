@@ -55,7 +55,7 @@ When explicitly needed, `assess --full --machine-keys --yes` authorizes temporar
 
 ### Results and exit codes
 
-The run writes an offline HTML dashboard and structured JSON under `local-evidence`. It writes a CSV only when TLS findings exist. A separate sanitized HTML dashboard is saved under `public-reports` when privacy checks pass. The dashboards include run metadata, the five readiness levels, sortable and filterable tables, and expandable evidence. The local dashboard retains exact UTC timing and detailed diagnostics. The shareable dashboard uses a fresh report identifier and duration rounded down to seconds. Both stay on the selected filesystem until the user shares them.
+The run writes an offline HTML dashboard and structured JSON under `local-evidence`. It writes a CSV only when TLS findings exist. A separate sanitized HTML dashboard is saved under `public-reports` when privacy checks pass. The dashboards include run and execution mode, completion state, recorded coverage counts, the five readiness levels, sortable and filterable tables, and expandable evidence. JSON adds optional `RunMode`, `ExecutionMode` and `RunCompletion` fields to the existing metadata record, plus optional allowlisted `WindowsEdition` and `StoreScope` on environment observations. Existing fields and TLS CSV columns retain their meanings. Older reports may lack run context. The local dashboard retains exact UTC timing and detailed diagnostics. The shareable dashboard uses a fresh report identifier and duration rounded down to seconds. Both stay on the selected filesystem until the user shares them.
 
 | Status | Meaning |
 | --- | --- |

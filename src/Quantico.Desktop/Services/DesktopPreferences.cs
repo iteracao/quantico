@@ -4,13 +4,14 @@ namespace Quantico.Desktop;
 
 internal sealed record DesktopPreferences(string Workspace, string? OpenSsl, string Theme, bool NativeOnly)
 {
+    internal const string DefaultTheme = "Dark";
     private static readonly string Root = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "QUANTICO");
     private static readonly string FilePath = Path.Combine(Root, "desktop-preferences.json");
 
     internal static DesktopPreferences Load(DesktopOptions options)
     {
-        var settings = new DesktopPreferences(Root, null, "System", false);
+        var settings = new DesktopPreferences(Root, null, DefaultTheme, true);
         if (!options.TemporaryPreferences)
         {
             try

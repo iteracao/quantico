@@ -219,6 +219,35 @@ try
         "Direct export must reuse the fail-closed sanitizer and preserve an existing destination.");
     Require(service.Recover(workspace) == new RecoveryResult(AssessmentStatus.Success, 0, 0),
         "Direct recovery should return counts without changing assessment evidence.");
+    var nativeWorkspace = workspace with { OpenSslEnabled = false };
+    foreach (var mode in new[] { AssessmentMode.Quick, AssessmentMode.Full })
+    {
+        var native = await service.AssessAsync(new(nativeWorkspace, mode));
+        Require(native.Report is { LocalHtmlPath: not null, SanitizedHtmlPath: not null },
+            "Native-only assessment must produce local and sanitized dashboards.");
+        var persisted = service.Reports.Read(native.Report!);
+        Require(persisted.Findings[0] is { ExecutionMode: "Native only", RunCompletion: "Finished" } &&
+            persisted.Findings[0].RunMode == mode.ToString(), "Run context must be persisted without changing probe records.");
+        var peerFindings = native.Findings.Where(item => item.Test == "OpenSSL" ||
+            item.TlsClient == "OpenSSL" || item.Origin == "OpenSSL").ToArray();
+        Require(peerFindings.Single(item => item.Test == "OpenSSL").Status == Verdict.SKIPPED &&
+            peerFindings.All(item => item.Status == Verdict.SKIPPED) &&
+            (mode == AssessmentMode.Quick || peerFindings.Any(item => item.Test == "OpenSslControl")),
+            "Native-only mode must skip discovery and all OpenSSL-dependent profiles.");
+        foreach (var htmlPath in new[] { native.Report!.LocalHtmlPath!, native.Report.SanitizedHtmlPath! })
+        {
+            string html = File.ReadAllText(htmlPath);
+            if (htmlPath == native.Report.SanitizedHtmlPath)
+                Require(!html.Contains(native.Report.Id) && !html.Contains(persisted.Findings[0].StartedUtc!),
+                    "Public context must omit the local assessment identifier and exact start time.");
+            Require(html.Contains("Recorded observations") && html.Contains("TLS cases") &&
+                html.Contains("RunCompletion") && html.Contains("Native only"),
+                "HTML must preserve sanitized run context and recorded coverage.");
+            Require(html.Contains("Native-only assessment. OpenSSL discovery and OpenSSL-dependent tests were skipped."),
+                "Both dashboards must explain that OpenSSL was intentionally skipped.");
+        }
+    }
+
     using var alreadyCancelled = new CancellationTokenSource();
     alreadyCancelled.Cancel();
     try

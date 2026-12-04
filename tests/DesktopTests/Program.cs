@@ -24,7 +24,26 @@ var algorithms = new AlgorithmBrowser();
 algorithms.Load(ReadinessRow.From(findings));
 algorithms.Search = "RSA";
 Require(algorithms.Rows.All(row => row.Name.Contains("RSA", StringComparison.Ordinal)) &&
-    algorithms.Rows.Any(row => row.Operational == "PASS" && row.Registered == "—"), "Readiness evidence and missing levels must remain distinct.");
+    algorithms.Rows.Any(row => row.Operational is { Text: "PASS", Good: true } && row.Registered is { Text: "—", Neutral: true }), "Readiness evidence and missing levels must remain distinct.");
+Require(new ReadinessCell([Verdict.PASS, Verdict.NOT_SUPPORTED]).Warning &&
+    new ReadinessCell([Verdict.PASS, Verdict.INCOMPATIBLE]).Bad &&
+    new ReadinessCell([Verdict.SKIPPED]).Labels.Single().Warning,
+    "Mixed and skipped verdicts must have distinct presentation.");
+Require(DesktopPreferences.Load(new DesktopOptions(TemporaryPreferences: true)).Theme == "Dark",
+    "A fresh desktop profile must default to dark.");
+Require(new ReadinessCell([Verdict.PASS, Verdict.NOT_SUPPORTED]).Labels is
+    [{ Good: true }, { Warning: true }] &&
+    EvidencePresentation.Counts(findings).Single(label => label.Status == Verdict.PASS).Good &&
+    EvidenceRow.From(findings[0] with { Recovery = "Recovered" }).Good,
+    "PASS must keep its success color in mixed cells, summaries, and recovered observations.");
+Require(DesktopPreferences.Load(new DesktopOptions(TemporaryPreferences: true)).NativeOnly &&
+    !DesktopPreferences.Load(new DesktopOptions(OpenSsl: "openssl.exe", TemporaryPreferences: true)).NativeOnly,
+    "Fresh profiles must default to native only unless an OpenSSL executable was requested.");
+Require(OpenSslNotice.From(new("OpenSSL", Verdict.SKIPPED, ""), fullRunSaved: true) is
+        { Warning: true, Bad: false } skipped && skipped.Text.Contains("were skipped") &&
+    OpenSslNotice.From(new("OpenSSL", Verdict.PREREQUISITE_MISSING, "")) is { Warning: false, Bad: true } &&
+    OpenSslNotice.From(new("OpenSSL", Verdict.INCOMPATIBLE, "")).Bad,
+    "Intentionally skipped and unavailable OpenSSL must have distinct notices.");
 var browser = new EvidenceBrowser();
 browser.Load(findings.Select(EvidenceRow.From));
 browser.Search = "Schannel 0x1302";
@@ -40,4 +59,28 @@ var a = new AssessmentHistoryEntry("a", "fixture", "fixture.json", null, null, n
 var b = a with { Id = "b" };
 var comparison = EvidencePresentation.Compare(HistoryRow.From(new(a, findings)), HistoryRow.From(new(b, findings[..2])));
 Require(comparison.Contains("Coverage") && !comparison.Contains("Observed verdicts ·"), "Coverage changes are not observed verdict changes.");
-Console.WriteLine("Desktop dependency and presentation tests passed (6 checks).");
+Finding[] quickHistory =
+[
+    new("AssessmentMetadata", Verdict.PASS, "", RunMode: "Quick", ExecutionMode: "Native only",
+        RunCompletion: "Finished", ApplicationBuild: "75b7d5c"),
+    new("OpenSSL", Verdict.SKIPPED, "")
+];
+Finding[] fullHistory =
+[
+    new("AssessmentMetadata", Verdict.PASS, "", RunMode: "Full", ExecutionMode: "Windows + OpenSSL"),
+    new("OpenSSL", Verdict.PASS, "", ComponentVersion: "3.5.3"),
+    findings[2]
+];
+Require(HistoryRow.Describe(quickHistory, "fixture").Contains("Native only") &&
+    HistoryRow.Describe(fullHistory).Contains("OpenSSL 3.5.3") &&
+    HistoryRow.Describe([]) == "Assessment context unavailable." &&
+    HistoryRow.ExecutionOf(findings) == "Execution mode unrecorded",
+    "Historical execution context must be based on the saved evidence, including missing metadata.");
+var scopeComparison = EvidencePresentation.Compare(HistoryRow.From(new(a, quickHistory)), HistoryRow.From(new(b, fullHistory)));
+Require(scopeComparison.Contains("Configuration differs") && scopeComparison.Contains("Coverage") &&
+    !scopeComparison.Contains("Previously verified observation changed"),
+    "Different execution scopes must not be reported as regressions.");
+Require(EvidenceRow.From(findings[2]).Context.Contains("Requested:") &&
+    EvidenceRow.From(new("Component", Verdict.PASS, "", Component: "schannel.dll")).Name.Contains("schannel.dll"),
+    "Visible rows must identify TLS test profiles and component names.");
+Console.WriteLine("Desktop dependency and presentation tests passed (13 checks).");

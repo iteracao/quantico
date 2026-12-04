@@ -112,10 +112,11 @@ public sealed class AssessmentApplication(ApplicationIdentity identity, OpenSslW
             return new(interrupted ? AssessmentStatus.Cancelled : AssessmentStatus.PrerequisiteUnavailable, findings.ToArray());
 
         progress?.Report(new(AssessmentStage.Reporting, AssessmentProgressKind.StageStarted));
-        var (entry, export) = Reports.Write(workspace.Directory, findings, started, timer.ElapsedMilliseconds);
+        var (entry, export) = Reports.Write(workspace.Directory, findings, started, timer.ElapsedMilliseconds,
+            request.Mode, workspace.OpenSslEnabled, interrupted);
         var status = interrupted ? AssessmentStatus.Cancelled :
             export.Status != ExportStatus.Success ? AssessmentStatus.SanitizedReportFailed :
-            !quick && (!environment.OpenSslCompatible || !environment.LoopbackAvailable || !keyScopeAvailable)
+            !quick && ((workspace.OpenSslEnabled && !environment.OpenSslCompatible) || !environment.LoopbackAvailable || !keyScopeAvailable)
                 ? AssessmentStatus.PrerequisiteUnavailable :
             findings.Any(item => item.Recovery != "Recovered" &&
                 item.Status is Verdict.FAIL or Verdict.INCOMPATIBLE or Verdict.ACCESS_DENIED)
@@ -167,7 +168,7 @@ public sealed class AssessmentApplication(ApplicationIdentity identity, OpenSslW
         foreach (var finding in checks.Findings)
             progress?.Report(new(AssessmentStage.Discovery, AssessmentProgressKind.Finding, finding));
         bool writable = storage.Status == Verdict.PASS;
-        return (new(writable && checks.Loopback && checks.OpenSsl.Compatible ? AssessmentStatus.Success : AssessmentStatus.PrerequisiteUnavailable,
+        return (new(writable && checks.Loopback && (!workspace.OpenSslEnabled || checks.OpenSsl.Compatible) ? AssessmentStatus.Success : AssessmentStatus.PrerequisiteUnavailable,
             checks.Findings.ToArray(), writable, checks.Loopback, checks.OpenSsl.Compatible, checks.OpenSsl.Version,
             checks.Role == "Elevated", checks.OpenSsl.Path), engine);
     }

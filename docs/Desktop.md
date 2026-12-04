@@ -10,7 +10,7 @@ The desktop project uses .NET 10, Avalonia Desktop and Fluent Theme 12.1.4, and 
 
 | Section | Purpose |
 | --- | --- |
-| Overview | Read environment availability, evidence-scoped readiness, verified TLS controls, and the last assessment. |
+| Overview | Read the selected assessment's context, evidence-scoped readiness, recorded verdict counts and TLS control profiles. The status bar describes the current configuration. |
 | Assessment | Run quick or full probes, follow typed progress, and cancel. A temporary machine-key assessment requires an already elevated Windows token and separate consent. |
 | Environment | Inspect Windows, providers, runtime, certificate and loopback infrastructure, servicing, Schannel, workspace and OpenSSL observations. |
 | Algorithms | Filter and sort the five readiness levels within each evidence scope. Select a row to expand native evidence. |
@@ -19,7 +19,7 @@ The desktop project uses .NET 10, Avalonia Desktop and Fluent Theme 12.1.4, and 
 | Reports | Open local HTML, JSON and TLS CSV, or ask Core for a sanitized export in a new destination. |
 | Settings | Change workspace, select a trusted OpenSSL binary, choose a theme, refresh diagnostics, or recover owned abandoned keys. |
 
-The initial screen discovers the environment and asks before creating the selected workspace. Native-only mode skips OpenSSL discovery, while a missing or outdated installation stays visible as a prerequisite limitation. Findings such as incompatible or inconclusive are scientific observations. QNT-023 remains unresolved.
+The initial screen discovers the environment and asks before creating the selected workspace. New profiles use Dark and Native only. Saved preferences are honored. Amber identifies intentionally excluded OpenSSL tests and red identifies a requested OpenSSL installation that is unavailable or incompatible. The right pane scrolls while navigation stays in place. History derives date, configuration, build, duration and completion from saved evidence. Older reports show unrecorded fields where evidence cannot establish a value. Configurations or profiles that differ between runs are flagged during comparison. Findings such as incompatible or inconclusive are scientific observations. QNT-023 remains unresolved.
 
 ## Safety and integration
 

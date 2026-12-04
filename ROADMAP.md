@@ -11,7 +11,9 @@ The shared assessment and reporting API and the separate CLI adapter passed inde
 
 ## Phase III: Desktop application under review
 
-The desktop app consumes the shared assessment and reporting API. Phase III tracks the following integration requirements:
+The desktop app consumes the shared assessment and reporting API. The Phase III review covers saved assessment context, recorded coverage and independently styled verdicts, including exclusions and missing dependencies. Desktop and offline HTML use the same classification colors and native error decoding. Follow-up review covers presentation under different DPI settings and historical evidence combinations.
+
+Phase III tracks the following integration requirements:
 
 - **QNT-030** Prevent conflicting assessment and recovery operations against the same workspace.
 - **QNT-031** Handle exception-based cancellation and structured cancellation results consistently, including partial evidence from an interrupted assessment.

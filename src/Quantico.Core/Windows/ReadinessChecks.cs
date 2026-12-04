@@ -65,6 +65,7 @@ internal sealed class Prerequisites
 
     internal List<Finding> Findings { get; } = [];
     internal OpenSslInventory OpenSsl { get; private set; } = new(null, null, [], [], [], [], [], []);
+    internal bool OpenSslEnabled { get; private set; } = true;
     internal bool Loopback { get; private set; }
     internal HashSet<string>? Groups { get; private set; }
     internal HashSet<string>? Suites { get; private set; }
@@ -74,10 +75,14 @@ internal sealed class Prerequisites
     {
         using (var windows = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion"))
         {
+            string? edition = windows?.GetValue("EditionID") as string;
             Findings.Add(new("System", Verdict.PASS,
                 $"Windows {windows?.GetValue("DisplayVersion")} {windows?.GetValue("EditionID")} " +
                 $"build {Environment.OSVersion.Version.Build}.{windows?.GetValue("UBR")} ({RuntimeInformation.OSArchitecture}).",
-                OsBuild: $"{Environment.OSVersion.Version.Build}.{windows?.GetValue("UBR")}", Architecture: RuntimeInformation.OSArchitecture.ToString()));
+                OsBuild: $"{Environment.OSVersion.Version.Build}.{windows?.GetValue("UBR")}", Architecture: RuntimeInformation.OSArchitecture.ToString(),
+                WindowsEdition: edition is "Core" or "CoreN" or "CoreSingleLanguage" or "Professional" or "ProfessionalN" or
+                    "ProfessionalWorkstation" or "ProfessionalEducation" or "Enterprise" or "EnterpriseN" or "Education" or
+                    "EducationN" or "IoTEnterprise" or "EnterpriseS" ? edition : null));
         }
         Findings.Add(new("Runtime", Environment.Version.Major >= 10 ? Verdict.PASS : Verdict.PREREQUISITE_MISSING,
             RuntimeInformation.FrameworkDescription, Component: ".NET", ComponentVersion: Environment.Version.ToString()));
@@ -123,11 +128,13 @@ internal sealed class Prerequisites
             listener.Stop();
         }
 
+        OpenSslEnabled = openSslEnabled;
         if (openSslEnabled)
             OpenSsl = await FindOpenSsl(explicitOpenSsl, token);
         Findings.Add(new("OpenSSL",
-            OpenSsl.Path is null ? Verdict.PREREQUISITE_MISSING : OpenSsl.Compatible ? Verdict.PASS : Verdict.INCOMPATIBLE,
-            OpenSsl.Compatible ? $"OpenSSL {OpenSsl.Version}. TLS capabilities checked with provider CLI commands."
+            !openSslEnabled ? Verdict.SKIPPED : OpenSsl.Path is null ? Verdict.PREREQUISITE_MISSING : OpenSsl.Compatible ? Verdict.PASS : Verdict.INCOMPATIBLE,
+            !openSslEnabled ? "OpenSSL discovery skipped (native only)."
+              : OpenSsl.Compatible ? $"OpenSSL {OpenSsl.Version}. TLS capabilities checked with provider CLI commands."
               : "Full peer tests need OpenSSL 3.5 or later. Install it from a trusted source, put it on PATH, or pass --openssl FILE.",
             Component: "OpenSSL", ComponentVersion: OpenSsl.Version?.ToString()));
 
@@ -160,13 +167,14 @@ internal sealed class Prerequisites
         {
             using var store = new X509Store(StoreName.My, location);
             store.Open(OpenFlags.ReadOnly | OpenFlags.OpenExistingOnly);
-            Findings.Add(new("CertificateStore", Verdict.PASS, $"{location}\\My is readable. Existing keys were not opened."));
+            Findings.Add(new("CertificateStore", Verdict.PASS, $"{location}\\My is readable. Existing keys were not opened.",
+                StoreScope: location.ToString()));
         }
         catch (Exception error) when (error is System.Security.Cryptography.CryptographicException or UnauthorizedAccessException)
         {
             Findings.Add(new("CertificateStore", AssessmentRules.ForException(error),
                 $"Cannot read {location}\\My. Confirm store access if running legacy thumbprint probes.",
-                NativeError: AssessmentRules.ErrorCode(error)));
+                NativeError: AssessmentRules.ErrorCode(error), StoreScope: location.ToString()));
         }
     }
 

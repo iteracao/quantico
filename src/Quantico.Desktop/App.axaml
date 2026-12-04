@@ -1,5 +1,5 @@
 <Application xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="Quantico.Desktop.App" RequestedThemeVariant="Default">
+             x:Class="Quantico.Desktop.App" RequestedThemeVariant="Dark">
   <Application.Resources>
     <ResourceDictionary>
       <ResourceDictionary.ThemeDictionaries>
@@ -61,6 +61,10 @@
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
     <Style Selector="Button"><Setter Property="MinHeight" Value="36" /><Setter Property="Padding" Value="14,7" /></Style>
+    <Style Selector="ListBox">
+      <Setter Property="Background" Value="{DynamicResource Surface}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Outline}" />
+    </Style>
     <Style Selector="ListBoxItem"><Setter Property="Padding" Value="10,8" /></Style>
   </Application.Styles>
 </Application>

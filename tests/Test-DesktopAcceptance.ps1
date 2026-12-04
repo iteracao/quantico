@@ -159,9 +159,9 @@ try {
             $folder=Join-Path $location 'dependency-workspace'
             New-Item -ItemType Directory -Path $folder | Out-Null
             $fixture=Join-Path $PSScriptRoot 'AssessmentTests/bin/Release/net10.0/Quantico.AssessmentTests.exe'
-            $scenarios=@(@{ Peer=(Join-Path $folder 'missing-openssl.exe'); Pattern='OpenSSL 3.5\+ is unavailable' })
+            $scenarios=@(@{ Peer=(Join-Path $folder 'missing-openssl.exe'); Pattern='OpenSSL was enabled but no installation was detected' })
             if (Test-Path -LiteralPath $fixture) {
-                $scenarios += @{ Peer=$fixture; Pattern='OpenSSL 3\.4\.0 is incompatible' }
+                $scenarios += @{ Peer=$fixture; Pattern='detected OpenSSL installation is incompatible' }
             }
             foreach($scenario in $scenarios) {
                 $gui=Start-Gui $exe $folder $false $scenario.Peer
@@ -203,11 +203,18 @@ try {
                 Invoke-At $gui 'FullAssessment'
                 Select-Nav $gui 'NavOverview'
                 Select-Nav $gui 'NavAssessment'
-                [void](Status $gui '^Assessment completed with prerequisite limitations$')
+                [void](Status $gui '^Assessment completed' 180)
                 $script:nativeSnapshot=Get-ChildItem (Join-Path $data 'local-evidence') -Recurse -Filter assessment.json |
                     Sort-Object LastWriteTime | Select-Object -Last 1
                 $rows=Get-Content $nativeSnapshot.FullName -Raw | ConvertFrom-Json
                 if (!$rows -or !($rows | Where-Object Test -eq 'Signature')) { throw 'No real native signature observations were recorded.' }
+                if ($rows[0].RunMode -ne 'Full' -or $rows[0].ExecutionMode -ne 'Native only' -or $rows[0].RunCompletion -ne 'Finished') {
+                    throw 'Saved native assessment context did not match the run.'
+                }
+                $peerRows = @($rows | Where-Object { $_.Test -eq 'OpenSSL' -or $_.TlsClient -eq 'OpenSSL' -or $_.Origin -eq 'OpenSSL' })
+                if (!$peerRows -or ($peerRows | Where-Object Status -ne 'SKIPPED')) {
+                    throw 'Native-only mode did not classify OpenSSL exclusions as skips.'
+                }
                 if ($CliApplication) {
                     $cliData = Join-Path $location 'cli-parity'
                     & $CliApplication assess --full --openssl (Join-Path $location 'missing-openssl.exe') --data-dir $cliData *> (Join-Path $location 'cli-parity.log')
@@ -219,7 +226,9 @@ try {
                         $samples | Where-Object Test -in 'Signature','KemRoundTrip','PrivateKey','SchannelCredential','TlsHandshake','CertificateImport' |
                             ForEach-Object { "$($_.Test)|$($_.Algorithm)|$($_.Origin)|$($_.Group)|$($_.CipherSuite)|$($_.Status)" } | Sort-Object
                     }
-                    if (Compare-Object @(& $project $rows) @(& $project $cliRows)) { throw 'Native desktop and CLI probe classifications differ.' }
+                    $desktopNative = $rows | Where-Object { $_.Origin -ne 'OpenSSL' -and $_.TlsClient -ne 'OpenSSL' }
+                    $cliNative = $cliRows | Where-Object { $_.Origin -ne 'OpenSSL' -and $_.TlsClient -ne 'OpenSSL' }
+                    if (Compare-Object @(& $project $desktopNative) @(& $project $cliNative)) { throw 'Native desktop and CLI probe classifications differ.' }
                 }
                 Select-Nav $gui 'NavAlgorithms'
                 $search=Wait-Until { Find-Element (Get-Window $gui) 'AlgorithmSearch' } 'algorithm filters'

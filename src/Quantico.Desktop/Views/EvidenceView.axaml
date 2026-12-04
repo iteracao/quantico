@@ -5,7 +5,10 @@
       <TextBox Text="{Binding Search}" PlaceholderText="Filter observations" AutomationProperties.AutomationId="EvidenceSearch" />
       <ComboBox Grid.Column="1" ItemsSource="{Binding Sorts}" SelectedItem="{Binding Sort}" HorizontalAlignment="Stretch" AutomationProperties.Name="Observation sort order" />
     </Grid>
-    <TextBlock Text="{Binding Count}" Classes="muted" AutomationProperties.AutomationId="EvidenceCount" />
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+      <TextBlock Text="{Binding Count}" Classes="muted" AutomationProperties.AutomationId="EvidenceCount" VerticalAlignment="Center" />
+      <ComboBox Grid.Column="1" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}" AutomationProperties.Name="Verdict filter" />
+    </Grid>
     <Grid ColumnDefinitions="2*,2*,1.25*" Margin="8,0">
       <TextBlock Text="Observation" Classes="muted" /><TextBlock Grid.Column="1" Text="Evidence scope" Classes="muted" />
       <TextBlock Grid.Column="2" Text="Classification" Classes="muted" />
@@ -15,12 +18,12 @@
         <Grid ColumnDefinitions="2*,2*,1.25*" ColumnSpacing="8">
           <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
           <TextBlock Grid.Column="1" Text="{Binding Context}" Classes="muted" TextWrapping="Wrap" />
-          <TextBlock Grid.Column="2" Classes.good="{Binding Good}" Classes.bad="{Binding Bad}" Text="{Binding Status}" TextWrapping="Wrap" />
+          <TextBlock Grid.Column="2" Classes.good="{Binding Good}" Classes.bad="{Binding Bad}" Classes.warning="{Binding Warning}" Text="{Binding Status}" TextWrapping="Wrap" />
         </Grid>
       </DataTemplate></ListBox.ItemTemplate>
     </ListBox>
     <Expander Header="Technical evidence for selected observation" IsExpanded="True" HorizontalAlignment="Stretch">
-      <TextBox AutomationProperties.AutomationId="EvidenceDetails" Text="{Binding Selected.Detail}" AcceptsReturn="True" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="255" />
+      <TextBox AutomationProperties.AutomationId="EvidenceDetails" Text="{Binding Selected.Detail}" AcceptsReturn="True" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="255" PlaceholderText="Select an observation to inspect its evidence. Select text and press Ctrl+C to copy." />
     </Expander>
   </StackPanel>
 </UserControl>

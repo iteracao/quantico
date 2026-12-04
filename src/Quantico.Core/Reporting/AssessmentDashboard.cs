@@ -1,4 +1,5 @@
-﻿using System.Net;
+using Quantico;
+using System.Net;
 using System.Text;
 
 internal static class AssessmentDashboard
@@ -35,7 +36,7 @@ internal static class AssessmentDashboard
             label{display:block;margin-bottom:.75rem;font-weight:650}input{font:inherit;color:var(--ink);background:#fff;border:1px solid #72859b;border-radius:6px;padding:.4rem .55rem;margin-left:.45rem;max-width:95%}
             summary{cursor:pointer;color:#075871}dl{display:grid;grid-template-columns:minmax(8em,auto) 1fr;gap:.25rem .65rem;margin:.55rem 0}
             dt{font-weight:650}dd{margin:0;overflow-wrap:anywhere}.status{display:inline-block;border-radius:5px;font-weight:650;padding:.15rem .4rem;background:#e6edf5;color:#233b56}
-            .pass{background:#d6f1e8;color:#005947}.concern{background:#fff0d6;color:#783e00}.recovered{background:#dcecff;color:#1b4370}
+            .pass{background:#d6f1e8;color:#005947}.warning{background:#fff0d6;color:#783e00}.error{background:#fde4e6;color:#922533}.recovered{background:#dcecff;color:#1b4370}
             .tuple{min-width:12rem;overflow-wrap:anywhere}.tuple div{margin-bottom:.2rem}.tuple small{display:block;color:var(--sub)}
             footer{padding:0 1.25rem 1.25rem;color:var(--sub)}[hidden]{display:none!important}
             @media print{body{background:white}header{color:#000;background:white;padding:1rem}nav,label{display:none}section{break-inside:avoid}.scroll{overflow:visible}}
@@ -48,17 +49,29 @@ internal static class AssessmentDashboard
         html.Append("""
             </header><main><nav aria-label="Report sections">
             <a href="#summary">Summary</a><a href="#environment">Environment</a><a href="#readiness">Readiness</a>
-            <a href="#tls">TLS interoperability</a><a href="#cleanup">Cleanup and recovery</a><a href="#findings">All findings</a>
+            <a href="#tls">TLS interoperability</a><a href="#cleanup">Cleanup and recovery</a><a href="#review">Diagnostic findings</a><a href="#findings">All observations</a>
             </nav><section id="summary"><h2>Executive summary</h2>
             """);
         var findings = rows.Where(row => Value(row, "Test") != "AssessmentMetadata").ToArray();
         var tls = rows.Where(row => Value(row, "Test") is "TlsHandshake" or "TlsProtocol").ToArray();
         html.Append("<div class='metrics'>");
-        Metric(html, findings.Length, "Findings");
+        Metric(html, findings.Length, "Recorded observations");
+        Metric(html, tls.Length, "Recorded TLS cases");
         Metric(html, tls.Count(row => Value(row, "Status") == "PASS"), "Verified TLS cases");
         Metric(html, findings.Count(row => Value(row, "Recovery") == "Recovered"), "Recovered findings");
         Metric(html, findings.Count(IsUnresolved), "Unresolved findings");
-        html.Append("</div>");
+        html.Append("</div><p>");
+        foreach (var verdict in findings.GroupBy(row => Value(row, "Status")).OrderBy(group => group.Key))
+            StatusLabel(html, verdict.Key, verdict.Count().ToString());
+        html.Append("</p>");
+        if (tls.Length > 0)
+        {
+            html.Append("<p>TLS case counts ");
+            foreach (var verdict in tls.GroupBy(row => Value(row, "Status")).OrderBy(group => group.Key))
+                StatusLabel(html, verdict.Key, verdict.Count().ToString());
+            html.Append("</p>");
+        }
+        html.Append("<p class='muted'>Counts describe recorded observations. Untested dimensions are shown in the readiness matrix.</p>");
         if (tls.Any(row => Value(row, "Status") == "PASS" && Value(row, "NegotiatedGroup") == "0x11EC" &&
             Value(row, "TlsServer") == "Schannel"))
             html.Append("<p>Schannel completed hybrid TLS with a wire-confirmed X25519MLKEM768 group in at least one tested profile.</p>");
@@ -67,6 +80,8 @@ internal static class AssessmentDashboard
             html.Append("<p>One or more Schannel ML-DSA-65 combinations were incompatible. Compare matching OpenSSL controls before attributing the result.</p>");
         if (findings.Any(row => Value(row, "Test") == "Cleanup" && IsUnresolved(row)))
             html.Append("<p>Run cleanup under the assessment account for retained key leases. Machine-scope leases require an elevated session.</p>");
+        if (findings.Any(row => Value(row, "Test") == "OpenSSL" && Value(row, "Status") == "SKIPPED"))
+            html.Append("<p>Native-only assessment. OpenSSL discovery and OpenSSL-dependent tests were skipped.</p>");
         if (findings.Any(row => Value(row, "Status") == "PREREQUISITE_MISSING"))
             html.Append("<p>Review the environment and skipped profiles before repeating affected tests.</p>");
         if (tls.Any(row => Value(row, "Status") == "INCONCLUSIVE"))
@@ -101,7 +116,12 @@ internal static class AssessmentDashboard
             "cleanup-table");
         html.Append("</section>");
 
-        Section(html, "findings", "All findings");
+        Section(html, "review", "Diagnostic findings to review");
+        html.Append("<p>Consult the supporting evidence for unresolved errors, dependency limitations and inconclusive results.</p>");
+        StandardTable(html, findings.Where(IsUnresolved), "review-table");
+        html.Append("</section>");
+
+        Section(html, "findings", "All technical observations");
         StandardTable(html, findings, "findings-table");
         html.Append("""
             </section></main>
@@ -137,23 +157,26 @@ internal static class AssessmentDashboard
     {
         var groups = rows.Where(row => Value(row, "Algorithm").Length != 0)
             .GroupBy(row => (Algorithm: Value(row, "Algorithm"), Variant: Value(row, "Variant"),
-                Origin: Value(row, "Origin"), Provider: Value(row, "Provider"), Server: Value(row, "TlsServer")))
-            .OrderBy(item => Family(item.Key.Algorithm), StringComparer.Ordinal)
+                Origin: Value(row, "Origin"), Provider: Value(row, "Provider"), Client: Value(row, "TlsClient"), Server: Value(row, "TlsServer")))
+            .OrderBy(item => AssessmentPresentation.Family(item.Key.Algorithm), StringComparer.Ordinal)
             .ThenBy(item => item.Key.Algorithm, StringComparer.Ordinal);
         StartTable(html, "readiness-table", ["Family", "Algorithm and variant", "Evidence context", .. Levels]);
         foreach (var item in groups)
         {
             html.Append("<tr>");
-            Cell(html, Family(item.Key.Algorithm));
+            Cell(html, AssessmentPresentation.Family(item.Key.Algorithm));
             Cell(html, Join(item.Key.Algorithm, item.Key.Variant));
-            Cell(html, Join(item.Key.Origin, item.Key.Provider, item.Key.Server));
+            Cell(html, Join(item.Key.Origin, item.Key.Provider, item.Key.Client, item.Key.Server));
             foreach (var level in Levels)
             {
                 var statuses = item.Where(row => Value(row, "Level") == level)
-                    .GroupBy(row => Value(row, "Status"))
-                    .Select(group => group.Key + " ×" + group.Count());
-                string text = string.Join(" · ", statuses);
-                Cell(html, text.Length == 0 ? "Untested" : text);
+                    .GroupBy(row => Value(row, "Status")).ToArray();
+                html.Append("<td>");
+                if (statuses.Length == 0)
+                    html.Append("<span class='muted'>Untested</span>");
+                foreach (var status in statuses)
+                    StatusLabel(html, status.Key, status.Count().ToString());
+                html.Append("</td>");
             }
             html.Append("</tr>");
         }
@@ -167,7 +190,7 @@ internal static class AssessmentDashboard
         foreach (var row in rows)
         {
             html.Append("<tr>");
-            Cell(html, Value(row, "Algorithm"));
+            Cell(html, Join(Value(row, "Algorithm"), Value(row, "Variant")));
             Cell(html, Value(row, "TlsClient") + " → " + Value(row, "TlsServer"));
             Cell(html, Join(Value(row, "Origin"), Value(row, "Provider")));
             Badge(html, row);
@@ -193,8 +216,11 @@ internal static class AssessmentDashboard
         foreach (var row in rows)
         {
             html.Append("<tr>");
-            Cell(html, Value(row, "Test"));
-            Cell(html, Join(Value(row, "Algorithm"), Value(row, "Variant"), Value(row, "Component"), Value(row, "ComponentVersion")));
+            string test = Value(row, "Test");
+            Cell(html, Join(test, Value(row, "Component"), Value(row, "StoreScope")));
+            Cell(html, Join(Value(row, "Algorithm"), Value(row, "Variant"), Value(row, "ComponentVersion"),
+                Value(row, "WindowsEdition"), Value(row, "OsBuild"), Value(row, "Architecture"),
+                test is "CertificateStore" or "System" ? Value(row, "Detail") : ""));
             Badge(html, row);
             html.Append("<td>");
             Details(html, row, "Expand evidence");
@@ -208,7 +234,7 @@ internal static class AssessmentDashboard
         html.Append("<td class='tuple'>");
         foreach (var field in fields)
             html.Append("<div><small>").Append(E(Label(field))).Append("</small>")
-                .Append(E(Decode(field, Value(row, field), "Not observed"))).Append("</div>");
+                .Append(E(AssessmentPresentation.Decode(field, Value(row, field), "Not observed"))).Append("</div>");
         html.Append("</td>");
     }
 
@@ -217,37 +243,8 @@ internal static class AssessmentDashboard
         html.Append("<details><summary>").Append(E(summary)).Append("</summary><dl>");
         foreach (var (field, value) in row.Where(item => item.Value.Length != 0))
             html.Append("<dt>").Append(E(Label(field))).Append("</dt><dd>")
-                .Append(E(Decode(field, value, ""))).Append("</dd>");
+                .Append(E(AssessmentPresentation.Decode(field, value, ""))).Append("</dd>");
         html.Append("</dl></details>");
-    }
-
-    private static string Decode(string field, string value, string empty)
-    {
-        if (value.Length == 0)
-            return empty;
-        if (field == "OpenSslErrorCodes")
-            return string.Join(", ", value.Split(',').Select(id => id + (id switch
-            {
-                "0x0A0000C1" => " (no shared cipher)",
-                "0x0A000076" => " (no suitable signature algorithm)",
-                _ => ""
-            })));
-        if (field == "NativeError")
-            return string.Join(", ", value.Split(',').Select(id => id + (id.ToUpperInvariant() switch
-            {
-                "0X80090331" => " (SEC_E_ALGORITHM_MISMATCH)",
-                "0X8009030D" => " (SEC_E_UNKNOWN_CREDENTIALS)",
-                "0X8009030E" => " (SEC_E_NO_CREDENTIALS)",
-                "0X80090016" => " (NTE_BAD_KEYSET)",
-                "0X80090010" or "0X80070005" => " (access denied)",
-                "0X80090029" => " (operation not supported)",
-                "0X00002746" => " (connection reset)",
-                "0X00000000" => " (success)",
-                _ => ""
-            })));
-        var names = TlsWire.ForField(field);
-        return names is null ? value : string.Join(", ", value.Split(',').Select(id =>
-            names.TryGetValue(id, out var name) ? $"{name} ({id})" : id));
     }
 
     private static string Label(string field) => field switch
@@ -266,9 +263,6 @@ internal static class AssessmentDashboard
         _ => field
     };
 
-    private static string Family(string algorithm) => algorithm.StartsWith("ML-DSA", StringComparison.Ordinal) ? "ML-DSA" :
-        algorithm.StartsWith("ML-KEM", StringComparison.Ordinal) ? "ML-KEM" : algorithm;
-
     private static string Value(Dictionary<string, string> row, string name) => row.GetValueOrDefault(name, "");
     private static string Join(params string[] values) => string.Join(" · ", values.Where(value => value.Length > 0));
     private static bool IsUnresolved(Dictionary<string, string> row) => Value(row, "Recovery") != "Recovered" &&
@@ -280,12 +274,21 @@ internal static class AssessmentDashboard
     {
         var status = Value(row, "Status");
         bool recovered = Value(row, "Recovery") == "Recovered";
-        html.Append("<td><span class='status ").Append(recovered ? "recovered" :
-            status == "PASS" ? "pass" : IsUnresolved(row) ? "concern" : "")
-            .Append("'>").Append(E(status)).Append("</span>");
+        html.Append("<td>");
+        StatusLabel(html, status);
         if (recovered)
             html.Append("<small> Recovered</small>");
         html.Append("</td>");
+    }
+
+    private static void StatusLabel(StringBuilder html, string status, string? count = null)
+    {
+        var verdict = Enum.TryParse<Verdict>(status, out var parsed) ? parsed : (Verdict?)null;
+        html.Append("<span class='status ").Append(AssessmentPresentation.StatusTone(verdict)).Append("'>")
+            .Append(E(status));
+        if (count is not null)
+            html.Append(" &times;").Append(E(count));
+        html.Append("</span> ");
     }
 
     private static void Section(StringBuilder html, string id, string title) =>

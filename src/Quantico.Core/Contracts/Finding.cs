@@ -25,7 +25,9 @@ public sealed record Finding(string Test, Verdict Status, string Detail, string?
     string? OsBuild = null, string? Architecture = null,
     string? ServerProtocol = null, string? ServerCipherSuite = null, string? HandshakeConfirmation = null,
     string? CapturedCipherSuite = null, string? CapturedClientCipherSuites = null,
-    string? OpenSslErrorCategory = null, string? OpenSslErrorCodes = null)
+    string? OpenSslErrorCategory = null, string? OpenSslErrorCodes = null,
+    string? RunMode = null, string? ExecutionMode = null, string? RunCompletion = null,
+    string? WindowsEdition = null, string? StoreScope = null)
 {
     [JsonIgnore]
     public ReadinessLevel? Readiness => Enum.TryParse<ReadinessLevel>(Level, out var level) ? level : null;

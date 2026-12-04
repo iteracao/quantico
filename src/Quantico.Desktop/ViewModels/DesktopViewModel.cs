@@ -23,8 +23,8 @@ public sealed class DesktopViewModel : INotifyPropertyChanged
     private bool idle = true;
     private string workspace = "";
     private string? openssl;
-    private string theme = "System";
-    private bool nativeOnly;
+    private string theme = DesktopPreferences.DefaultTheme;
+    private bool nativeOnly = true;
 
     internal DesktopViewModel(AssessmentApplication app, DesktopOptions options, Func<string, string, Task<bool>> confirm)
     {
@@ -55,7 +55,17 @@ public sealed class DesktopViewModel : INotifyPropertyChanged
     public string Workspace { get => workspace; set => Update(ref workspace, value); }
     public string? OpenSsl { get => openssl; set => Update(ref openssl, value); }
     public string Theme { get => theme; set => Update(ref theme, value); }
-    public bool NativeOnly { get => nativeOnly; set => Update(ref nativeOnly, value); }
+    public bool NativeOnly
+    {
+        get => nativeOnly;
+        set
+        {
+            if (value == nativeOnly)
+                return;
+            Update(ref nativeOnly, value);
+            SetOpenSslConfiguration(null);
+        }
+    }
     public string[] Themes { get; } = ["System", "Light", "Dark"];
     public bool Idle { get => idle; private set { Update(ref idle, value); Notify(nameof(CanAssess)); Notify(nameof(Busy)); } }
     public bool Busy => !Idle;
@@ -66,22 +76,28 @@ public sealed class DesktopViewModel : INotifyPropertyChanged
     public string State { get => state; private set => Update(ref state, value); }
     private string statusBar = "Local execution";
     public string StatusBar { get => statusBar; private set => Update(ref statusBar, value); }
-    private string system = "Windows environment discovery";
-    public string SystemDescription { get => system; private set => Update(ref system, value); }
     private string stage = "Ready";
     public string Stage { get => stage; private set => Update(ref stage, value); }
     private string elapsed = "00:00:00";
     public string Elapsed { get => elapsed; private set => Update(ref elapsed, value); }
     private string context = "Choose an assessment to collect evidence.";
     public string Context { get => context; private set => Update(ref context, value); }
-    private string assessmentSummary = "No assessment selected";
-    public string AssessmentSummary { get => assessmentSummary; private set => Update(ref assessmentSummary, value); }
-    private string dependency = "Checking local prerequisites.";
-    public string Dependency { get => dependency; private set => Update(ref dependency, value); }
+    private IReadOnlyList<VerdictLabel> verdictCounts = [];
+    public IReadOnlyList<VerdictLabel> VerdictCounts { get => verdictCounts; private set => Update(ref verdictCounts, value); }
+
+    private string selectedContext = "No assessment selected.";
+    public string SelectedContext { get => selectedContext; private set => Update(ref selectedContext, value); }
+
+    private IReadOnlyList<VerdictLabel> tlsCounts = [];
+    public IReadOnlyList<VerdictLabel> TlsCounts { get => tlsCounts; private set => Update(ref tlsCounts, value); }
+    private string tlsCoverage = "No TLS cases recorded.";
+    public string TlsCoverage { get => tlsCoverage; private set => Update(ref tlsCoverage, value); }
+    private OpenSslNotice dependency = new("Checking local prerequisites.");
+    public OpenSslNotice Dependency { get => dependency; private set => Update(ref dependency, value); }
     private string reportLocation = "No report selected.";
     public string ReportLocation { get => reportLocation; private set => Update(ref reportLocation, value); }
 
-    public ObservableCollection<string> Events { get; } = [];
+    public ObservableCollection<LiveObservation> Events { get; } = [];
     public IReadOnlyList<ReadinessCard> Cards { get; private set; }
     public IReadOnlyList<ControlSummary> Controls { get; private set; } = [];
     public ObservableCollection<HistoryRow> History { get; } = [];
@@ -147,15 +163,7 @@ public sealed class DesktopViewModel : INotifyPropertyChanged
         WorkspaceNeedsConsent = result.WorkspaceWritable && !exists;
         CanUseMachineKeys = result.IsElevated;
         ready = true;
-        SystemDescription = result.Findings.FirstOrDefault(x => x.Test == "System")?.Detail ?? "Windows environment";
-        Dependency = NativeOnly
-            ? "Native-only mode selected. OpenSSL interoperability cases will be unavailable."
-            : result.OpenSslCompatible
-                ? $"Compatible OpenSSL {result.OpenSslVersion}."
-                : result.OpenSslVersion is { } outdated
-                    ? $"OpenSSL {outdated} is incompatible. Native assessments can run. Choose OpenSSL 3.5+ in Settings."
-                    : "OpenSSL 3.5+ is unavailable. Native assessments can run. Choose a trusted installation in Settings.";
-        StatusBar = $"Local execution  ·  {(result.OpenSslCompatible ? $"OpenSSL {result.OpenSslVersion}" : "Native only")}  ·  {(result.IsElevated ? "Administrator token" : "Standard user")}";
+        SetOpenSslConfiguration(result.Findings.FirstOrDefault(x => x.Test == "OpenSSL"));
         State = writable ? "Assessment engine ready" : WorkspaceNeedsConsent ? "Workspace setup requires your consent" : "Workspace unavailable";
         Environment.Load((result.OpenSslExecutable is { } path
             ? environmentFindings.Append(new Finding("OpenSSL executable", Verdict.PASS, path))
@@ -164,6 +172,21 @@ public sealed class DesktopViewModel : INotifyPropertyChanged
         Notify(nameof(WorkspaceNeedsConsent));
         if (ask && WorkspaceNeedsConsent)
             await SetUpAsync(input, token);
+    }
+
+    private void SetOpenSslConfiguration(Finding? discovery, bool completedFullRun = false)
+    {
+        Dependency = NativeOnly
+            ? OpenSslNotice.From(discovery ?? new("OpenSSL", Verdict.SKIPPED, ""), completedFullRun)
+            : discovery is null ? new("OpenSSL enabled. Refresh diagnostics or start an assessment to check availability.")
+                : OpenSslNotice.From(discovery);
+        string peerStatus = NativeOnly ? "Native only" : discovery?.Status switch
+        {
+            Verdict.PASS => $"OpenSSL {discovery.ComponentVersion}",
+            Verdict.PREREQUISITE_MISSING or Verdict.INCOMPATIBLE => "OpenSSL unavailable",
+            _ => "OpenSSL enabled"
+        };
+        StatusBar = $"Local execution | {peerStatus} | {(CanUseMachineKeys ? "Administrator token" : "Standard user")}";
     }
 
     internal Task SetupAsync() => Execute(async token => await SetUpAsync(WorkspaceInput, token));
@@ -196,14 +219,19 @@ public sealed class DesktopViewModel : INotifyPropertyChanged
             return;
         }
         Events.Clear();
+        Show(null);
         State = "Assessment running";
         Stage = "Environment discovery";
         Context = "Waiting for probe progress.";
+        Dependency = new("Checking assessment prerequisites.");
         var input = WorkspaceInput;
         var progress = new Progress<AssessmentProgress>(HandleProgress);
         var request = new AssessmentRequest(input, mode, machine ? LaboratoryKeyScope.Machine : LaboratoryKeyScope.CurrentUser, machine);
         var result = await Task.Run(() => app.AssessAsync(request, progress, token), token);
         RefreshFindings(result.Findings);
+        SetOpenSslConfiguration(result.Findings.FirstOrDefault(finding => finding.Test == "OpenSSL"),
+            completedFullRun: mode == AssessmentMode.Full && result.Report is not null &&
+                result.Status != AssessmentStatus.Cancelled);
         State = result.Status switch
         {
             AssessmentStatus.Success => "Assessment completed",
@@ -215,12 +243,24 @@ public sealed class DesktopViewModel : INotifyPropertyChanged
             _ => "Assessment authorization required"
         };
         Stage = result.Status == AssessmentStatus.Cancelled ? "Cancelled" : "Finished";
-        AssessmentSummary = EvidencePresentation.Counts(result.Findings);
+        const string resultsGuide = "Open Algorithms for readiness by variant, Findings for individual observations, or Reports to open or export the saved run.";
+        Context = result.Report is null
+            ? "Open Findings to review the available observations. No report was saved for this run."
+            : result.Status == AssessmentStatus.Cancelled
+                ? "Partial results are available. " + resultsGuide
+                : mode == AssessmentMode.Quick
+                    ? resultsGuide + " Quick assessments do not run TLS interoperability tests."
+                    : resultsGuide + (input.OpenSslEnabled
+                        ? " Open TLS matrix for interoperability results and any prerequisite limitations."
+                        : " OpenSSL interoperability was skipped (native only).");
+        VerdictCounts = EvidencePresentation.Counts(result.Findings);
         ReportLocation = result.Report?.Directory ?? "No report was written.";
+        SelectedContext = HistoryRow.Describe(result.Findings);
         if (result.Report is { } entry)
         {
             Displayed = await Task.Run(() => HistoryRow.From(app.Reports.Read(entry)));
             Notify(nameof(Displayed));
+            SelectedContext = Displayed.Context;
             await LoadHistoryAsync(CancellationToken.None);
         }
     });
@@ -249,19 +289,19 @@ public sealed class DesktopViewModel : INotifyPropertyChanged
                 AddEvent(Context);
                 break;
             case AssessmentProgressKind.TlsCase when value.Finding is { } tls:
-                AddEvent($"{tls.TlsServer} · {tls.Algorithm} · {tls.Group} · {tls.CipherSuite} · {tls.Status}");
+                AddEvent($"{tls.TlsServer} · {tls.Algorithm} · {tls.Group} · {tls.CipherSuite}", tls.Status);
                 break;
             case AssessmentProgressKind.Finding when value.Finding is { } finding:
-                AddEvent($"{finding.Test} · {finding.Algorithm ?? finding.Component} · {finding.Status}");
+                AddEvent($"{finding.Test} · {finding.Algorithm ?? finding.Component}", finding.Status);
                 break;
         }
     }
 
-    private void AddEvent(string entry)
+    private void AddEvent(string entry, Verdict? status = null)
     {
         if (Events.Count == 300)
             Events.RemoveAt(0);
-        Events.Add(entry);
+        Events.Add(new(entry, status));
     }
 
     private async Task LoadHistoryAsync(CancellationToken token)
@@ -274,7 +314,7 @@ public sealed class DesktopViewModel : INotifyPropertyChanged
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
             {
                 return new HistoryRow(entry, entry.Id, "Unavailable", "Unavailable", "Unavailable",
-                    "Local evidence could not be read.", []);
+                    [new("Local evidence could not be read.", null)], []);
             }
         }).ToArray(), token);
         History.Clear();
@@ -286,7 +326,8 @@ public sealed class DesktopViewModel : INotifyPropertyChanged
     {
         Displayed = row;
         Notify(nameof(Displayed));
-        AssessmentSummary = row is null ? "No assessment selected" : $"{row.Label}  ·  {row.Duration}\n{row.Summary}";
+        VerdictCounts = row?.Summary ?? [];
+        SelectedContext = row?.Context ?? "No assessment selected.";
         ReportLocation = row?.Entry.Directory ?? "No report selected.";
         RefreshFindings(row?.Findings ?? []);
     }
@@ -296,8 +337,13 @@ public sealed class DesktopViewModel : INotifyPropertyChanged
         findings = items;
         Cards = EvidencePresentation.Cards(findings);
         Controls = EvidencePresentation.Controls(findings);
-        Findings.Load(findings.Where(f => f.Test != "AssessmentMetadata").Select(EvidenceRow.From));
-        Tls.Load(findings.Where(EvidencePresentation.IsTls).Select(EvidenceRow.From));
+        var tls = findings.Where(AssessmentPresentation.IsTls).ToArray();
+        TlsCounts = EvidencePresentation.Counts(tls);
+        TlsCoverage = tls.Length == 0 ? "No TLS cases recorded." : $"{tls.Length} recorded TLS cases | {tls.Count(f => f.Status == Verdict.PASS)} verified";
+        var observations = findings.Where(f => f.Test != "AssessmentMetadata")
+            .Select(f => (IsTls: AssessmentPresentation.IsTls(f), Row: EvidenceRow.From(f))).ToArray();
+        Findings.Load(observations.Select(observation => observation.Row));
+        Tls.Load(observations.Where(observation => observation.IsTls).Select(observation => observation.Row));
         Algorithms.Load(ReadinessRow.From(findings));
         Notify(nameof(Cards));
         Notify(nameof(Controls));
@@ -386,14 +432,25 @@ public sealed class DesktopViewModel : INotifyPropertyChanged
     internal void StopClock() => timer.Stop();
 }
 
+public sealed record LiveObservation(string Text, Verdict? Status)
+{
+    public bool Passed => AssessmentPresentation.StatusTone(Status) == "pass";
+    public bool Bad => AssessmentPresentation.StatusTone(Status) == "error";
+    public bool Warning => AssessmentPresentation.StatusTone(Status) == "warning";
+}
+
 public sealed class EvidenceBrowser : INotifyPropertyChanged
 {
     private IReadOnlyList<EvidenceRow> all = [];
     private string search = "";
     private string sort = "Name";
+    private string filter = "All";
     private EvidenceRow? selected;
     public event PropertyChangedEventHandler? PropertyChanged;
     public string[] Sorts { get; } = ["Name", "Context", "Classification"];
+    public string[] Filters { get; } = ["All", "Successful", "Failures and incompatibilities", "Unsupported or disabled",
+        "Inconclusive", "Dependencies and skips", "Recovered"];
+    public string Filter { get => filter; set { filter = value; Apply(); } }
     public string Search { get => search; set { search = value; Apply(); } }
     public string Sort { get => sort; set { sort = value; Apply(); } }
     public EvidenceRow? Selected { get => selected; set { selected = value; PropertyChanged?.Invoke(this, new(nameof(Selected))); } }
@@ -405,7 +462,17 @@ public sealed class EvidenceBrowser : INotifyPropertyChanged
     {
         var terms = search.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         string Key(EvidenceRow row) => sort switch { "Context" => row.Context, "Classification" => row.Status, _ => row.Name };
-        Rows = all.Where(row => terms.All(term => row.Search.Contains(term, StringComparison.OrdinalIgnoreCase)))
+        bool Matches(EvidenceRow row) => filter switch
+        {
+            "Successful" => row.Verdict == Verdict.PASS,
+            "Failures and incompatibilities" => row.Verdict is Verdict.FAIL or Verdict.INCOMPATIBLE or Verdict.ACCESS_DENIED,
+            "Unsupported or disabled" => row.Verdict is Verdict.NOT_SUPPORTED or Verdict.NOT_ENABLED,
+            "Inconclusive" => row.Verdict == Verdict.INCONCLUSIVE,
+            "Dependencies and skips" => row.Verdict is Verdict.PREREQUISITE_MISSING or Verdict.SKIPPED,
+            "Recovered" => row.Recovered,
+            _ => true
+        };
+        Rows = all.Where(Matches).Where(row => terms.All(term => row.Search.Contains(term, StringComparison.OrdinalIgnoreCase)))
             .OrderBy(Key, StringComparer.CurrentCultureIgnoreCase).ToArray();
         Selected = null;
         PropertyChanged?.Invoke(this, new(nameof(Rows)));
@@ -431,7 +498,7 @@ public sealed class AlgorithmBrowser : INotifyPropertyChanged
     private void Apply()
     {
         var terms = search.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        string Key(ReadinessRow row) => sort switch { "Scope" => row.Scope, "Operational verdict" => row.Operational, _ => row.Name };
+        string Key(ReadinessRow row) => sort switch { "Scope" => row.Scope, "Operational verdict" => row.Operational.Text, _ => row.Name };
         Rows = all.Where(row => terms.All(term => row.Detail.Contains(term, StringComparison.OrdinalIgnoreCase)))
             .OrderBy(Key, StringComparer.CurrentCultureIgnoreCase).ToArray();
         Selected = null;
