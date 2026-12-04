@@ -32,13 +32,18 @@ Phase III tracks the following integration requirements:
 
 Consistent product and attribution metadata, offline licence access, a public screenshot gallery, and portable redistribution notices establish the next review baseline.
 
-## Next planned phase: Phase IV operational hardening and release readiness
+## Public technical preview
 
-Phase IV awaits separate approval. Its review will cover operational behavior across sessions, recovery and persistence under interruption, broader Windows and display-scaling coverage, signing, antivirus validation, and release procedures. The Phase III packages remain local validation artifacts.
+- **Completed and published on December 4, 2026.** [QUANTICO 1.1.0-preview.1](https://github.com/iteracao/quantico/releases/tag/v1.1.0-preview.1)
+- Four Windows x64 portable distributions are available. The desktop and CLI each have a self-contained and a framework-dependent package.
+- Third-party redistribution review is complete for the dependency versions included in the published packages.
+- Real-world Windows compatibility, portability and interoperability testing is the current milestone.
 
-The first technical preview, QUANTICO 1.1.0-preview.1, is prepared before Phase IV so that real-world Windows compatibility, portability and interoperability evidence can guide operational priorities. Publication requires completed acceptance and third-party redistribution review.
+## Phase IV — Operational Hardening
 
-Phase IV remains planned. A subsequent technical preview will incorporate operational improvements, followed by wider community validation and stable release preparation, including trusted code signing and antivirus validation.
+Phase IV is planned and awaits separate approval. Its scope includes operational behavior across sessions, recovery and persistence under interruption, and broader Windows and display-scaling coverage. The current milestone will inform those priorities.
+
+Trusted digital signing and antivirus validation remain future work, along with wider community validation and stable release preparation.
 
 ## Further research and validation
 - Expand effective-policy and servicing attribution across Windows builds and provider versions. Add more experimental checks for each SLH-DSA and composite ML-DSA variant.

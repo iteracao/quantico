@@ -222,7 +222,7 @@ The portable packages target Windows x64 and .NET 10. The framework-dependent pa
 - Interoperability requires corroborated evidence for the tested profile. A verified CNG operation or hybrid key establishment does not establish ML-DSA certificate authentication in Schannel.
 - Some Schannel ML-DSA profiles have returned algorithm mismatch. Results are scoped to the tested environment and are not attributed to a vendor defect.
 - The AES-128 evidence discrepancy QNT-023 remains unresolved. Incomplete evidence is reported as inconclusive.
-- The project is in active pre-release development. Public technical preview and stable release are planned.
+- The first public technical preview, QUANTICO 1.1.0-preview.1, is available. Real-world Windows compatibility and interoperability evaluation is ongoing. Phase IV operational hardening and stable release preparation remain planned.
 
 ## Project documentation and contributions
 
