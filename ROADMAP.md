@@ -2,12 +2,13 @@
 
 ## Current baseline
 
-- Windows certificate-store diagnostics, CNG signing probes, and Schannel TLS 1.3 interoperability tests
-- Evidence-based distinction between available, registered, enabled, operational, and interoperable algorithms
-- Local evidence with separate, fail-closed public report exports and synthetic privacy regression tests
+- Windows prerequisite discovery, interactive and unattended assessment, and an optional assistant for local workspace setup.
+- Automatic short-lived localhost identities, manifest-based recovery, native credential acquisition, and reproducible loopback tests.
+- Preserved diagnostic commands and 24-case regression matrix. Full assessment adds targeted classical and ML-DSA profiles and produces separate local and sanitized reports.
+- Framework-dependent Windows x64 packaging, a self-contained build option, and non-elevated regression tests.
 
 ## Next
 
-- Extend structured evidence coverage for native probes and certificate-chain validation. Require allowlisted public schemas and synthetic privacy tests for each producer.
-- Record provider and platform capability comparisons as separate evidence dimensions.
-- Expand interoperability coverage across TLS stacks and cryptographic providers without automatic result sharing.
+- Expand effective-policy and servicing attribution across Windows builds and provider versions. Add more experimental checks for each SLH-DSA and composite ML-DSA variant.
+- Add CA-issued chain and alternate provider controls to separate authentication, trust, and eligibility. Extend bidirectional interoperability to independent TLS stacks.
+- Add a signed distribution and repeatable package verification when the release process is approved. Keep results local and require separate authorization for sharing.

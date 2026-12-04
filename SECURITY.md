@@ -11,3 +11,9 @@ For a vulnerability in QUANTICO, use GitHub's private vulnerability reporting if
 Use the native public exporter before sharing structured diagnostics. It omits known private metadata, replaces designated certificate and container identifiers with report-scoped aliases, and blocks unrecognized fields or unsafe output. Raw traces and diagnostic files remain local. Export only creates a file on the machine. Review it before sharing.
 
 See [PRIVACY.md](PRIVACY.md) for the input schema, guarantees, and limitations. The repository checks tracked filenames and common credential signatures and runs synthetic privacy tests. These checks complement review of the exact staged content. Never force-add raw evidence or secret-bearing files.
+
+## Automated assessment boundaries
+
+Assessment binds only IPv4 loopback on operating-system-assigned ports. Generated certificates identify localhost and are held in memory. Named CNG keys use the Microsoft Software Key Storage Provider with a QUANTICO ownership marker. Normal completion removes them. After interruption, `cleanup` opens lease manifests exclusively, verifies the key marker, and retains active or unverifiable entries. Use the same account and workspace for recovery.
+
+Setup requires consent and prepares the local workspace only. The optional elevated machine-key mode additionally requires `--full --machine-keys --yes`. The current release never writes Windows certificate stores, trust stores, IIS bindings, feature flags, or system policies. Dependency discovery executes a locally installed OpenSSL candidate. Use trusted installations and supply `--openssl FILE` if PATH or package discovery could select a different copy.

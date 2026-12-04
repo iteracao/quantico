@@ -33,3 +33,7 @@ tls-results-*/
 *.kdbx
 .env
 .env.*
+
+/dist/
+key-leases/
+*.lease

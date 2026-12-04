@@ -36,6 +36,31 @@ internal static unsafe class NativeDiagnostics
         return signed && defaults == 0 && tls13 == 0 ? 0 : 1;
     }
 
+    internal static int AcquireServerCredential(X509Certificate2 certificate)
+    {
+        int result = ProbeSchannel(certificate.Handle, tls13Only: true, _ => { });
+        GC.KeepAlive(certificate);
+        return result;
+    }
+
+    internal static int AcquirePrivateKey(X509Certificate2 certificate)
+    {
+        if (!CryptAcquireCertificatePrivateKey(certificate.Handle,
+            AcquireOnlyNCrypt | AcquireCompareKey | AcquireNoHealing | Silent, 0,
+            out var key, out var keySpec, out var callerFree))
+            return Marshal.GetLastPInvokeError();
+
+        if (callerFree)
+        {
+            if (keySpec == NCryptKeySpec)
+                NCryptFreeObject(key);
+            else
+                CryptReleaseContext(key, 0);
+        }
+        GC.KeepAlive(certificate);
+        return 0;
+    }
+
     private static int ProbeSchannel(nint context, bool tls13Only, Action<string> log)
     {
         var parameters = new TlsParameters { DisabledProtocols = ~SpProtTls13 };

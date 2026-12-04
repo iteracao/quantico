@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Added guided and unattended readiness assessment commands with operation-scoped prerequisite checks and classifications.
+- Automated short-lived laboratory identities, current-user CNG lease recovery, certificate import, and dynamic loopback testing.
+- Preserved the Schannel/OpenSSL regression matrix and added targeted profiles, ClientHello decoding, and local event correlation.
+- Integrated local HTML, JSON, CSV, and sanitized report generation with the native privacy exporter.
+- Added non-elevated readiness tests and a Windows x64 distribution script.
+
 ## 2026-12-04
 
 - Added `--export-public` to project structured local evidence into sanitized CSV, JSON, Markdown, HTML, and text reports.

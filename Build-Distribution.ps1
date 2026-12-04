@@ -1,0 +1,24 @@
+[CmdletBinding()]
+param([switch]$SelfContained, [string]$OutputDirectory = (Join-Path $PSScriptRoot 'dist'))
+
+$ErrorActionPreference = 'Stop'
+$root = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory)
+$flavor = if ($SelfContained) { 'win-x64-self-contained' } else { 'win-x64-framework-dependent' }
+$bundle = Join-Path $root ('quantico-' + $flavor)
+$archive = $bundle + '.zip'
+if ((Test-Path -LiteralPath $bundle) -or (Test-Path -LiteralPath $archive)) {
+    throw 'The distribution already exists. Move it before building again.'
+}
+
+$env:DOTNET_GENERATE_ASPNET_CERTIFICATE = 'false'
+$contained = $SelfContained.IsPresent.ToString().ToLowerInvariant()
+dotnet publish (Join-Path $PSScriptRoot 'QuantumDiagnostics.csproj') -c Release -r win-x64 --self-contained $contained -warnaserror -p:DebugType=none -o $bundle
+if ($LASTEXITCODE -ne 0) { throw 'Distribution build failed.' }
+
+Move-Item -LiteralPath (Join-Path $bundle 'QuantumDiagnostics.exe') -Destination (Join-Path $bundle 'Quantico.exe')
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'LICENSE') -Destination $bundle
+& (Join-Path $bundle 'Quantico.exe') --help
+if ($LASTEXITCODE -ne 0) { throw 'The published app failed its help smoke test.' }
+Compress-Archive -Path (Join-Path $bundle '*') -DestinationPath $archive
+(Get-FileHash -LiteralPath $archive).Hash | Set-Content -Encoding ascii -LiteralPath ($archive + '.sha256')
+Write-Host "Local distribution: $archive"

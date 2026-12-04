@@ -31,3 +31,9 @@ JSON cases can include `Events` as an array of objects with numeric `EventId` an
 ## Repository safeguards
 
 Generated evidence, local shareable reports, credential files, and build artifacts are ignored. The build workflow runs synthetic privacy tests and checks tracked files for evidence paths and common credential signatures. It does not publish artifacts or reports. Ignore rules and automated scans cannot guarantee that a manually renamed or force-added file is safe. Review the staged diff and confirm the exact publication set before pushing.
+
+## Automated assessment
+
+The workspace separates machine-specific assessment JSON, HTML, and CSV under `local-evidence` from sanitized copies under `public-reports`. `quantico export` projects the latest structured assessment using the same fail-closed exporter. Public reports retain test names, verdicts, origin, readiness levels, cryptographic parameters, and event IDs. Free-form implementation details and local prerequisites stay in the local report. This does not guarantee anonymity. Reports are written locally and require a separate user action to share.
+
+New assessments omit account names, SIDs, existing certificate contents, process identifiers, and raw Windows event bodies. Process and time are used transiently for event correlation. A CNG lease contains only a randomly named tool-owned key reference and its intended scope. OpenSSL-generated private material transits a local pipe for immediate import, with transient buffers cleared. Assessment evidence and manifests contain no private key material, password, or token. The assessment does not upload data.

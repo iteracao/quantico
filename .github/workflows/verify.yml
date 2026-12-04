@@ -28,3 +28,5 @@ jobs:
       - name: Run synthetic privacy tests
         shell: pwsh
         run: ./tests/Test-Privacy.ps1
+      - name: Run non-elevated readiness tests
+        run: dotnet run --project tests/AssessmentTests -c Release -p:TreatWarningsAsErrors=true

@@ -4,8 +4,8 @@ $files = @(git -C $root ls-files)
 if ($LASTEXITCODE -ne 0) { throw 'Unable to list publication candidates.' }
 
 $private = $files | Where-Object {
-    $_ -match '(?i)(^|/)(?:bin/|obj/|local-evidence/|public-reports/|tls-(?:matrix|results)-[^/]+/|\.env(?:$|\.))' -or
-    $_ -match '(?i)(?:-public-report\.[^/]+|\.(?:log|pfx|p12|key|pem|cer|crt|pvk|snk|evtx|pcap|pcapng|etl|dmp|der|csr|jks|keystore|kdbx))$'
+    $_ -match '(?i)(^|/)(?:bin/|obj/|dist/|key-leases/|local-evidence/|public-reports/|tls-(?:matrix|results)-[^/]+/|\.env(?:$|\.))' -or
+    $_ -match '(?i)(?:-public-report\.[^/]+|\.(?:log|pfx|p12|key|pem|cer|crt|pvk|snk|evtx|pcap|pcapng|etl|dmp|der|csr|jks|keystore|kdbx|lease))$'
 }
 if ($private) { throw 'A generated report, evidence, build, or credential file is tracked.' }
 

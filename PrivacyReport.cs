@@ -13,7 +13,7 @@ internal sealed class PrivacyReport
         "Authentication", "Certificate", "KeyContainer", "Group", "CipherSuite", "HandshakeSucceeded",
         "ClientExit", "NativeError", "EventIds", "ClientHelloCipherSuites", "SupportedGroups",
         "SignatureAlgorithms", "SignatureAlgorithmsCert", "Algorithm", "Oid", "Component", "ComponentVersion", "Protocol",
-        "DiagnosticStatus"
+        "Test", "Status", "Level", "Origin", "PeerSignature", "Variant", "DiagnosticStatus"
     ];
 
     private static readonly HashSet<string> Discard = new(StringComparer.OrdinalIgnoreCase)
@@ -21,7 +21,7 @@ internal sealed class PrivacyReport
         "Username", "User", "Account", "Identity", "Computer", "ComputerName", "Machine", "MachineId",
         "MachineGuid", "Sid", "UserSid", "Ip", "Address", "Hostname", "IpAddress", "RemoteAddress", "LocalAddress", "ServerPid",
         "Pid", "ProcessId", "CallerProcessId", "ProcessName", "Path", "FilePath", "WorkingDirectory",
-        "Subject", "Issuer", "SerialNumber", "Message", "Timestamp", "TimeCreated", "EventData", "UserData",
+        "Detail", "Subject", "Issuer", "SerialNumber", "Message", "Timestamp", "TimeCreated", "EventData", "UserData",
         "Binary", "Security", "Execution", "Correlation", "RecordId", "Properties"
     };
 
@@ -305,9 +305,9 @@ internal sealed class PrivacyReport
         "KeyContainer" or "KeyContainerId" or "UniqueContainerName" => ("KeyContainer", ""),
         "Certificate" => (name, Alias(certificates, Validate(value, "cert-[1-9][0-9]{0,7}"), "cert")),
         "Authentication" => (name, Validate(value, "rsa|windows-mldsa|openssl-mldsa|RSA|ML-DSA-65")),
-        "Group" => (name, Validate(value, "X25519|secp256r1|secp384r1|X25519MLKEM768|MLKEM768|MLKEM1024")),
+        "Group" => (name, Validate(value, "X25519|secp256r1|secp384r1|X25519MLKEM768|MLKEM512|MLKEM768|MLKEM1024")),
         "CipherSuite" => (name, Validate(value, "TLS_AES_128_GCM_SHA256|TLS_AES_256_GCM_SHA384|TLS_CHACHA20_POLY1305_SHA256")),
-        "Algorithm" => (name, Validate(value, "RSA|RSA-PSS|ECDSA|ECDHE|SHA-256|SHA-384|AES-GCM|ML-DSA(?:-(?:44|65|87))?|ML-KEM-(?:512|768|1024)|X25519MLKEM768")),
+        "Algorithm" => (name, Validate(value, "RSA|RSA-PSS|ECDSA|ECDHE|SHA-256|SHA-384|AES-GCM|ML-DSA(?:-(?:44|65|87))?|ML-KEM(?:-(?:512|768|1024))?|SLH-DSA|Composite-ML-DSA|X25519MLKEM768")),
         "Protocol" => (name, Validate(value, @"TLS 1\.[23]|Tls1[23]|TLSv1\.[23]")),
         "HandshakeSucceeded" => (name, Validate(value, "True|False|true|false").ToLowerInvariant()),
         "ClientExit" => (name, Validate(value, @"(?:-?[0-9]{1,10})?")),
@@ -317,6 +317,12 @@ internal sealed class PrivacyReport
         "Oid" => (name, ValidateOid(value)),
         "Component" => (name, Validate(value, "schannel[.]dll|ncryptsslp[.]dll|ncrypt[.]dll|ncryptprov[.]dll|bcryptprimitives[.]dll|crypt32[.]dll|symcryptk[.]dll|OpenSSL|[.]NET|Windows")),
         "ComponentVersion" => (name, Validate(value, @"[0-9]{1,5}(?:\.[0-9]{1,9}){1,3}")),
+        "Test" => (name, Validate(value, "System|Runtime|Identity|Component|CertificateStore|Provider|Loopback|OpenSSL|PeerCapabilities|Capability|WindowsUpdates|WindowsConfiguration|GroupPolicy|Storage|OidRegistration|KemRoundTrip|Signature|ClientHello|Certificate|CertificateImport|CertificateTrust|KeyGeneration|PrivateKey|EphemeralCredential|SchannelCredential|TlsProtocol|TlsHandshake|Cleanup|EventCorrelation|AssessmentMode")),
+        "Status" => (name, Validate(value, "PASS|FAIL|NOT_SUPPORTED|NOT_ENABLED|PREREQUISITE_MISSING|ACCESS_DENIED|INCOMPATIBLE|SKIPPED|INCONCLUSIVE")),
+        "Level" => (name, Validate(value, "Available|Registered|Enabled|Operational|Interoperable")),
+        "Origin" => (name, Validate(value, "Windows|OpenSSL")),
+        "PeerSignature" => (name, Validate(value, "rsa_pss_rsae_sha256|ecdsa_secp256r1_sha256|mldsa44|mldsa65|mldsa87")),
+        "Variant" => (name, Validate(value, "SlhDsa(?:Sha2_|Shake)(?:128|192|256)[fs]|MLDsa(?:44|65|87)With(?:ECDsa(?:P256|P384|P521|BrainpoolP256r1|BrainpoolP384r1)|Ed25519|Ed448|RSA(?:2048|3072|4096)(?:Pss|Pkcs15))")),
         "DiagnosticError" => ("DiagnosticStatus", value.Length == 0 ? "" : "probe-error"),
         "DiagnosticStatus" => (name, Validate(value, "(?:probe-error)?")),
         _ => throw Blocked()
