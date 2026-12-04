@@ -43,6 +43,7 @@ key-leases/
 .vscode/
 TestResults/
 test-results/
+quantico-acceptance-*/
 coverage/
 artifacts/
 *.trx

@@ -291,6 +291,9 @@ internal static class AssessmentReports
     private static readonly string Version = Informational.Split('+')[0];
     private static readonly string Build = BuildId();
     internal static string BuildLabel => $"QUANTICO {Version} | build {Build}";
+    internal static string FullBuildLabel => $"QUANTICO {Version} | build {Revision}";
+    private static string Revision => Informational.Split('+', 2) is [_, var revision] &&
+        revision.Length >= 7 && revision.All(Uri.IsHexDigit) ? revision : "unavailable";
 
     private static string BuildId()
     {

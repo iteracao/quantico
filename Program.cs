@@ -9,9 +9,9 @@ using System.Security.Cryptography.X509Certificates;
 if (args is ["--openssl-worker", var workerExecutable, var workerVersion, var workerAlgorithm])
     return await OpenSslWorker.Run(workerExecutable, workerVersion, workerAlgorithm);
 
-if (args is ["--version"])
+if (args is ["--version"] or ["--version", "--full"])
 {
-    Console.WriteLine(AssessmentReports.BuildLabel);
+    Console.WriteLine(args.Length == 1 ? AssessmentReports.BuildLabel : AssessmentReports.FullBuildLabel);
     return 0;
 }
 

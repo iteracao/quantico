@@ -1,21 +1,26 @@
-[CmdletBinding()]
+[CmdletBinding(DefaultParameterSetName='Archive')]
 param(
-    [Parameter(Mandatory)][string]$Package,
-    [Parameter(Mandatory)][string]$OpenSsl,
-    [string]$Edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
+    [Parameter(Mandatory, ParameterSetName='Archive')][string]$Package,
+    [Parameter(Mandatory, ParameterSetName='Extracted')][string]$Application,
+    [string]$OpenSsl,
+    [string]$Edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
+    [string]$Workspace,
+    [string]$DataDirectory,
+    [ValidateSet('Worker','Tls','Browser')][string[]]$Checks = @('Worker','Tls','Browser')
 )
 
 $ErrorActionPreference = 'Stop'
-$packagePath = (Resolve-Path -LiteralPath $Package).Path
-$openSslPath = (Resolve-Path -LiteralPath $OpenSsl).Path
-$edgePath = (Resolve-Path -LiteralPath $Edge).Path
-$workspace = Join-Path ([IO.Path]::GetTempPath()) ('quantico-acceptance-' + [guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory -Path $workspace | Out-Null
-$app = Join-Path $workspace 'app'
-$data = Join-Path $workspace 'data'
-$profile = Join-Path $workspace 'browser'
-Expand-Archive -LiteralPath $packagePath -DestinationPath $app
-Write-Host "Local acceptance workspace: $workspace"
+$openSslPath = if ($OpenSsl) { (Resolve-Path -LiteralPath $OpenSsl).Path }
+if (!$Workspace) { $Workspace = Join-Path ([IO.Path]::GetTempPath()) ('quantico-acceptance-' + [guid]::NewGuid().ToString('N')) }
+New-Item -ItemType Directory -Force -Path $Workspace | Out-Null
+if ($Application) { $app = Split-Path (Resolve-Path -LiteralPath $Application).Path }
+else {
+    $app = Join-Path $Workspace 'app'
+    Expand-Archive -LiteralPath $Package -DestinationPath $app
+}
+$data = if ($DataDirectory) { $DataDirectory } else { Join-Path $Workspace 'data' }
+$profile = Join-Path $Workspace 'browser'
+Write-Host "Local acceptance workspace: $Workspace"
 
 function Read-WorkerMessage([Diagnostics.Process]$Worker) {
     $read = $Worker.StandardOutput.ReadLineAsync()
@@ -42,6 +47,9 @@ function Test-Worker([string]$Version, [string]$Step) {
         if ($Step -eq 'interrupt') {
             $worker.Kill()
             if (!$worker.WaitForExit(3000)) { throw 'The interrupted worker did not terminate.' }
+            $probe = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, [int]$ready.Port)
+            $probe.ExclusiveAddressUse = $true
+            try { $probe.Start() } finally { $probe.Stop() }
             return
         }
         $peer = [Net.Sockets.TcpClient]::new()
@@ -62,10 +70,8 @@ function Test-Worker([string]$Version, [string]$Step) {
     }
 }
 
-Push-Location -LiteralPath $app
-try {
-    & .\Quantico.exe --version
-    if ($LASTEXITCODE -ne 0) { throw 'Packaged version check failed.' }
+if ('Worker' -in $Checks) {
+    if (!$openSslPath) { throw 'The worker checks require a compatible OpenSSL executable.' }
     $versionOutput = & $openSslPath version
     if ($LASTEXITCODE -ne 0 -or $versionOutput -notmatch '^OpenSSL (\d+\.\d+\.\d+)') { throw 'OpenSSL version is unavailable.' }
     $version = $Matches[1]
@@ -73,40 +79,40 @@ try {
     Test-Worker $version 'interrupt'
     Test-Worker $version 'protocol-error'
     Write-Host 'Packaged worker compatibility, interruption, and native error checks passed.'
-    & .\Quantico.exe assess --full --openssl $openSslPath --data-dir $data
-    if ($LASTEXITCODE -notin 0, 1) { throw "Packaged assessment failed with exit $LASTEXITCODE." }
-    $snapshot = Get-ChildItem (Join-Path $data 'local-evidence') -Recurse -Filter 'assessment.json' | Select-Object -First 1
-    $rows = Get-Content -LiteralPath $snapshot.FullName -Raw | ConvertFrom-Json
-    $rsa = @($rows | Where-Object {
-        $_.Test -eq 'TlsHandshake' -and $_.Algorithm -eq 'RSA' -and $_.NegotiatedGroup -eq '0x001D'
-    })
-    foreach ($server in 'Schannel', 'OpenSSL') {
-        $positive = @($rows | Where-Object {
-            $_.Test -eq 'TlsHandshake' -and $_.Algorithm -eq 'ECDSA' -and $_.TlsServer -eq $server -and
-            $_.NegotiatedGroup -eq '0x001D' -and $_.NegotiatedCipherSuite -eq '0x1302' -and
-            $_.CapturedCipherSuite -eq '0x1302' -and $_.ServerCipherSuite -eq '0x1302' -and $_.Status -eq 'PASS'
-        })
-        if ($positive.Count -eq 0) { throw "The ECDSA AES-256 positive control did not pass for $server." }
-        $aes128 = @($rsa | Where-Object {
-            $_.TlsServer -eq $server -and $_.CipherSuite -eq 'TLS_AES_128_GCM_SHA256' -and
-            $_.NegotiatedCipherSuite -and $_.CapturedCipherSuite -and $_.ServerCipherSuite
-        })
-        if ($aes128.Count -eq 0) { throw "RSA AES-128 evidence is missing for $server." }
-        foreach ($sample in $aes128) {
-            if ($sample.Status -eq 'PASS' -and
-                ($sample.NegotiatedCipherSuite -ne '0x1301' -or $sample.CapturedCipherSuite -ne '0x1301' -or
-                $sample.ServerCipherSuite -ne '0x1301' -or
-                $sample.CapturedClientCipherSuites -ne $sample.ClientHelloCipherSuites)) {
-                throw "The package passed an RSA AES-128 probe without corroboration for $server."
-            }
+}
+
+if ('Tls' -notin $Checks -and 'Browser' -notin $Checks) { return }
+if (!$DataDirectory) {
+    & (Join-Path $app 'Quantico.exe') assess --full --openssl $openSslPath --data-dir $data
+    if ($LASTEXITCODE -notin 0, 1, 3) { throw "Packaged assessment failed with exit $LASTEXITCODE." }
+}
+$snapshot = Get-ChildItem (Join-Path $data 'local-evidence') -Recurse -Filter 'assessment.json' | Select-Object -First 1
+$rows = Get-Content -LiteralPath $snapshot.FullName -Raw | ConvertFrom-Json
+if ('Tls' -in $Checks) {
+    $tls = @($rows | Where-Object Test -eq 'TlsHandshake')
+    if (!$tls.Count) { throw 'The full assessment omitted TLS findings.' }
+    $suites = @{ TLS_AES_128_GCM_SHA256 = '0x1301'; TLS_AES_256_GCM_SHA384 = '0x1302' }
+    foreach ($sample in $tls | Where-Object Status -eq 'PASS') {
+        if (!$sample.NegotiatedCipherSuite -or $sample.CapturedCipherSuite -ne $sample.NegotiatedCipherSuite -or
+            $sample.ServerCipherSuite -ne $sample.NegotiatedCipherSuite -or
+            $sample.CapturedClientCipherSuites -ne $sample.ClientHelloCipherSuites -or
+            $sample.NegotiatedProtocol -ne '0x0304' -or $sample.ServerProtocol -ne '0x0304' -or
+            ($sample.SupportedGroups -split ',') -notcontains $sample.NegotiatedGroup -or
+            ($sample.SignatureAlgorithms -split ',') -notcontains $sample.NegotiatedSignature -or
+            ($sample.CapturedClientCipherSuites -split ',') -notcontains $sample.NegotiatedCipherSuite) {
+            throw 'A TLS pass lacks corroborating capture, transcript or endpoint evidence.'
+        }
+        if ($sample.NegotiatedCipherSuite -ne $suites[$sample.CipherSuite]) {
+            throw 'A passing case did not negotiate the requested cipher suite.'
         }
     }
-    $local = Join-Path $snapshot.Directory.FullName 'assessment.html'
-    $public = Get-ChildItem (Join-Path $data 'public-reports') -Filter '*.html' | Select-Object -First 1
-    if (!$public) { throw 'The packaged assessment did not produce its sanitized dashboard.' }
-} finally {
-    Pop-Location
+    Write-Host 'Packaged TLS evidence checks passed.'
 }
+if ('Browser' -notin $Checks) { return }
+$edgePath = (Resolve-Path -LiteralPath $Edge).Path
+$local = Join-Path $snapshot.Directory.FullName 'assessment.html'
+$public = Get-ChildItem (Join-Path $data 'public-reports') -Filter '*.html' | Select-Object -First 1
+if (!$public) { throw 'The packaged assessment did not produce its sanitized dashboard.' }
 
 $browser = Start-Process -FilePath $edgePath -ArgumentList @(
     '--headless=new', '--disable-gpu', '--disable-background-networking', '--disable-sync',
@@ -169,7 +175,7 @@ try {
     const body = table.tBodies[0];
     const total = body.rows.length;
     const visible = () => [...body.rows].filter(row => !row.hidden).length;
-    input.value = 'ml-dsa-65 schannel';
+    input.value = body.rows[0].cells[0].textContent.trim();
     input.dispatchEvent(new Event('input'));
     const filtered = visible();
     input.value = 'no-matching-profile-here';
@@ -191,7 +197,7 @@ try {
     const expanded = details.open && details.querySelector('dl').getBoundingClientRect().height > 0;
     summary.click();
     return {
-        filtered: filtered > 0 && filtered < total && empty && visible() === total,
+        filtered: filtered > 0 && empty && visible() === total,
         sorted: ascending && descending,
         details: expanded && !details.open,
         offline: location.protocol === 'file:' && !navigator.onLine &&

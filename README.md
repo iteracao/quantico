@@ -90,6 +90,25 @@ pwsh -NoProfile -File ./tests/Test-PackagedAcceptance.ps1 -Package ./dist/accept
 
 The script extracts the ZIP outside the checkout, checks process interruption and native errors, runs the full packaged assessment, and opens both generated dashboards in an offline Edge session. It checks filtering, sort order in both directions, and expansion and collapse. It leaves the acceptance workspace local for review. The hosted build and privacy workflow runs the fast synthetic suite.
 
+### Unified CLI acceptance
+
+Run from the checkout in PowerShell on Windows x64 with the .NET 10 SDK and Git. Both distribution flavors are built by default. Supply an installed OpenSSL 3.5+ path for live peer tests. Edge is optional for browser checks.
+
+~~~powershell
+.\Test-Acceptance.ps1 -Mode Quick
+.\Test-Acceptance.ps1 -Mode Full -OpenSsl $opensslPath
+.\Test-Acceptance.ps1 -Mode Individual -Test Cancellation,Browser -Distribution FrameworkDependent
+.\Test-Acceptance.ps1 -Mode Full -NativeOnly
+# In a separately elevated PowerShell session, with consent for temporary machine keys
+.\Test-Acceptance.ps1 -Mode Elevated -AuthorizeMachineKeys -NativeOnly
+~~~
+
+Quick runs the existing regression suites and packaged CLI smoke checks. Full adds packaged full assessment, Ctrl+C, native worker diagnostics, TLS evidence consistency and browser checks when supported. Individual mode runs the selected checks and required setup. Elevated mode runs the machine-key scenario only. The harness verifies a fresh ZIP against its SHA-256 sidecar, application version and complete embedded Git revision. A dirty checkout is identified in the report. The sidecar checks local package integrity.
+
+Acceptance returns `0` when checks pass with any documented skips, `1` for assertion or harness failures, `2` for invalid options, or `3` for a mandatory environment or authorization prerequisite. These codes are separate from diagnostic verdicts. Native-only full assessment can return its documented peer-prerequisite code while still passing acceptance. Missing, outdated and compatible OpenSSL selections are tested without installing or changing dependencies. QNT-023 remains unresolved, and there is no required RSA AES-128 pass rate.
+
+Standalone acceptance JSON and HTML are written to a fresh subfolder under `local-evidence` by default. `-ReportDirectory` overrides the destination. The temporary workspace is removed after a passing run by default. `-Retain Always` keeps packages, local evidence and logs, while `-Retain Never` removes the owned workspace even after a failure unless the resource inventory is unsafe or unverified. Hosted CI runs native-only packaged checks alongside the existing regression job. Elevated and installation-specific runs stay separate. See the [acceptance coverage and boundaries](docs/CLI-Acceptance.md).
+
 ## Current implementation
 
 `QuantumDiagnostics` is a Windows console application written in C# for .NET 10 LTS.

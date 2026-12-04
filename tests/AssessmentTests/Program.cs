@@ -13,6 +13,11 @@ if (!OperatingSystem.IsWindows())
 
 if (args is ["version"])
 {
+    if (Environment.GetEnvironmentVariable("QUANTICO_ACCEPTANCE_CANCEL_MARKER") is { } marker)
+    {
+        File.WriteAllText(marker, Environment.ProcessId.ToString());
+        await Task.Delay(TimeSpan.FromSeconds(30));
+    }
     Console.WriteLine("OpenSSL 3.4.0 synthetic fixture");
     return 0;
 }

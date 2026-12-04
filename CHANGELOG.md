@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Adds a unified CLI acceptance harness for both Windows x64 package flavors, with isolated cancellation, opt-in machine-key validation, resource inventory checks, and offline JSON and HTML run reports.
+- Runs native-only packaged acceptance in GitHub Actions and supports separate local live OpenSSL and browser checks.
+
 - Isolates OpenSSL server controls in per-handshake workers and records bounded numeric OpenSSL error codes and categories.
 - Compares the OpenSSL transcript against an independent loopback record capture and adds packaged runtime and offline browser acceptance checks.
 

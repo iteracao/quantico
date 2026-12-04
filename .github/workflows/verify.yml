@@ -34,3 +34,15 @@ jobs:
         run: ./tests/Test-Privacy.ps1
       - name: Run non-elevated readiness tests
         run: dotnet run --project tests/AssessmentTests -c Release -p:TreatWarningsAsErrors=true
+  packaged-acceptance:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Validate both Windows x64 packages in native-only mode
+        shell: powershell
+        run: .\Test-Acceptance.ps1 -Mode Individual -NativeOnly -Test Doctor,Setup,Quick,Full,Report,Export,Cleanup,Arguments,Dependencies,Cancellation,Browser
