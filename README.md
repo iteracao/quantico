@@ -16,7 +16,7 @@ QUANTICO is an open-source, evidence-based post-quantum cryptographic readiness 
 
 ## Technical preview
 
-QUANTICO 1.1.0-preview.1 is intended for real-world Windows compatibility, portability and interoperability evaluation before Phase IV. Check the [official release page](https://github.com/iteracao/quantico/releases) for availability. The self-contained desktop ZIP is recommended for most users. A smaller framework-dependent desktop ZIP and both CLI formats are also planned.
+QUANTICO 1.1.0-preview.1 is intended for real-world Windows compatibility, portability and interoperability evaluation before Phase IV. Download the [technical preview](https://github.com/iteracao/quantico/releases/tag/v1.1.0-preview.1). The self-contained desktop ZIP is recommended for most users. The release page also provides a smaller framework-dependent desktop ZIP and both CLI formats.
 
 The preview executables are unsigned. SmartScreen and antivirus products may display warnings or heuristic detections. Download only from the official repository, [verify SHA-256](docs/Portable.md#verify-the-zip) and keep antivirus protection enabled. Share reproducible observations using the [contribution guidance](CONTRIBUTING.md) and review the [known limitations](#known-limitations).
 

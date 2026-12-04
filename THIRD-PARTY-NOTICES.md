@@ -19,4 +19,4 @@ See [desktop licence texts](docs/Desktop-Licenses.md) for pinned upstream texts 
 
 The desktop package carries the [Avalonia 12.1.4 notice](docs/Avalonia-NOTICE.md), the Windows SkiaSharp and HarfBuzzSharp package notices, and [source-pinned supplemental native notices](docs/Native-Licenses.md). This product includes DNG technology under license by Adobe Systems Incorporated. The .NET apphost notices are obtained from the exact official NuGet host package after matching its apphost template to the SDK asset. The self-contained runtime notices are copied from the restored runtime pack.
 
-The [preview redistribution record](docs/Preview-Redistribution.md) identifies evidence collected and the outstanding release gate. Candidate packages remain local while this gate is open.
+The [preview redistribution record](docs/Preview-Redistribution.md) documents the Windows x64 redistribution decision and remaining linkage uncertainty. The desktop archives also include the exact Adobe DNG SDK, Chromium and LLVM terms identified during that review.
