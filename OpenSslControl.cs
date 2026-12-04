@@ -1,7 +1,6 @@
 ﻿using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
-using System.Security.Authentication;
 using System.Security.Cryptography;
 
 [SupportedOSPlatform("windows")]
@@ -14,8 +13,12 @@ internal sealed class OpenSslControl : IDisposable
         string directory = Path.GetDirectoryName(Path.GetFullPath(executable))!;
         try
         {
-            crypto = Load(directory, "libcrypto");
-            ssl = Load(directory, "libssl");
+            string suffix = new[] { "-3-x64.dll", "-3.dll" }.FirstOrDefault(candidate =>
+                File.Exists(Path.Combine(directory, "libcrypto" + candidate)) &&
+                File.Exists(Path.Combine(directory, "libssl" + candidate)))
+                ?? throw new OpenSslFailure("RuntimeCompatibility");
+            crypto = Load(Path.Combine(directory, "libcrypto" + suffix));
+            ssl = Load(Path.Combine(directory, "libssl" + suffix));
             Initialize(expected);
         }
         catch
@@ -25,19 +28,11 @@ internal sealed class OpenSslControl : IDisposable
         }
     }
 
-    private static nint Load(string directory, string library)
+    private static nint Load(string path)
     {
-        foreach (var suffix in new[] { "-3-x64.dll", "-3.dll" })
-        {
-            string path = Path.Combine(directory, library + suffix);
-            if (!File.Exists(path))
-                continue;
-            const uint secureSearch = 0x100 | 0x1000;
-            nint handle = LoadLibraryExW(path, 0, secureSearch);
-            if (handle != 0)
-                return handle;
-        }
-        throw new DllNotFoundException("Matching OpenSSL 3 runtime DLLs are required for the independent server control.");
+        const uint secureSearch = 0x100 | 0x1000;
+        nint handle = LoadLibraryExW(path, 0, secureSearch);
+        return handle != 0 ? handle : throw new OpenSslFailure("RuntimeCompatibility");
     }
 
     private unsafe void Initialize(Version expected)
@@ -46,17 +41,18 @@ internal sealed class OpenSslControl : IDisposable
         string versionText = Marshal.PtrToStringAnsi(version(0)) ?? "";
         var number = System.Text.RegularExpressions.Regex.Match(versionText, @"\AOpenSSL (\d+\.\d+\.\d+)").Groups[1].Value;
         if (!Version.TryParse(number, out var actual) || actual != expected)
-            throw new CryptographicException("The selected OpenSSL client and server libraries have different versions.");
+            throw new OpenSslFailure("RuntimeCompatibility");
 
+        ClearErrors();
         var method = (delegate* unmanaged[Cdecl]<nint>)Export(ssl, "TLS_server_method");
         var create = (delegate* unmanaged[Cdecl]<nint, nint>)Export(ssl, "SSL_CTX_new");
         context = create(method());
         if (context == 0)
-            throw new CryptographicException("OpenSSL could not create a TLS server context.");
+            throw NativeFailure("Context");
         var control = (delegate* unmanaged[Cdecl]<nint, int, int, nint, int>)Export(ssl, "SSL_CTX_ctrl");
         // SSL_CTRL_SET_{MIN,MAX}_PROTO_VERSION. Windows C long is 32 bits.
         if (control(context, 123, 0x0304, 0) != 1 || control(context, 124, 0x0304, 0) != 1)
-            throw new CryptographicException("OpenSSL could not restrict the control to TLS 1.3.");
+            throw NativeFailure("Context");
     }
 
     internal async Task LoadIdentity(string executable, string algorithm, CancellationToken token)
@@ -77,7 +73,7 @@ internal sealed class OpenSslControl : IDisposable
     {
         int certificateStart = pem.IndexOf("-----BEGIN CERTIFICATE-----"u8);
         if (certificateStart <= 0)
-            throw new CryptographicException("The generated certificate was missing.");
+            throw new OpenSslFailure("Identity");
         var createBio = (delegate* unmanaged[Cdecl]<byte*, int, nint>)Export(crypto, "BIO_new_mem_buf");
         var freeBio = (delegate* unmanaged[Cdecl]<nint, int>)Export(crypto, "BIO_free");
         var readKey = (delegate* unmanaged[Cdecl]<nint, nint, nint, nint, nint>)Export(crypto, "PEM_read_bio_PrivateKey");
@@ -90,6 +86,7 @@ internal sealed class OpenSslControl : IDisposable
 
         fixed (byte* bytes = pem)
         {
+            ClearErrors();
             nint keyBio = 0, certBio = 0, key = 0, cert = 0;
             try
             {
@@ -101,7 +98,7 @@ internal sealed class OpenSslControl : IDisposable
                     cert = readCert(certBio, 0, 0, 0);
                 }
                 if (key == 0 || cert == 0 || useCert(context, cert) != 1 || useKey(context, key) != 1 || check(context) != 1)
-                    throw new CryptographicException("OpenSSL could not load its generated laboratory identity.");
+                    throw NativeFailure("Identity");
             }
             finally
             {
@@ -140,18 +137,33 @@ internal sealed class OpenSslControl : IDisposable
         var release = (delegate* unmanaged[Cdecl]<nint, void>)Export(ssl, "SSL_free");
         var setSocket = (delegate* unmanaged[Cdecl]<nint, int, int>)Export(ssl, "SSL_set_fd");
         var accept = (delegate* unmanaged[Cdecl]<nint, int>)Export(ssl, "SSL_accept");
+        var getError = (delegate* unmanaged[Cdecl]<nint, int, int>)Export(ssl, "SSL_get_error");
         var shutdown = (delegate* unmanaged[Cdecl]<nint, int>)Export(ssl, "SSL_shutdown");
         var getProtocol = (delegate* unmanaged[Cdecl]<nint, int>)Export(ssl, "SSL_version");
         var getCipher = (delegate* unmanaged[Cdecl]<nint, nint>)Export(ssl, "SSL_get_current_cipher");
         var cipherId = (delegate* unmanaged[Cdecl]<nint, ushort>)Export(ssl, "SSL_CIPHER_get_protocol_id");
+        ClearErrors();
         nint session = create(context);
         if (session == 0)
-            return new(false);
+            return new(false, NativeFailure("Context"));
         try
         {
             long descriptor = socket.Handle;
-            if (descriptor is < 0 or > int.MaxValue || setSocket(session, (int)descriptor) != 1 || accept(session) != 1)
-                return new(false, new AuthenticationException("The independent OpenSSL server did not complete authentication."));
+            if (descriptor is < 0 or > int.MaxValue || setSocket(session, (int)descriptor) != 1)
+                return new(false, NativeFailure("Socket"));
+            ClearErrors();
+            int accepted = accept(session);
+            if (accepted != 1)
+            {
+                int error = getError(session, accepted);
+                return new(false, NativeFailure(error switch
+                {
+                    1 => "TlsProtocol",
+                    2 or 3 => "Timeout",
+                    6 => "PeerClosed",
+                    _ => "Socket"
+                }));
+            }
             string protocol = $"0x{getProtocol(session):X4}";
             nint cipher = getCipher(session);
             string? suite = cipher == 0 ? null : $"0x{cipherId(cipher):X4}";
@@ -162,6 +174,24 @@ internal sealed class OpenSslControl : IDisposable
     }
 
     private static nint Export(nint module, string name) => NativeLibrary.GetExport(module, name);
+
+    private unsafe void ClearErrors() => ((delegate* unmanaged[Cdecl]<void>)Export(crypto, "ERR_clear_error"))();
+
+    private unsafe OpenSslFailure NativeFailure(string category)
+    {
+        var dequeue = (delegate* unmanaged[Cdecl]<uint>)Export(crypto, "ERR_get_error");
+        var codes = new List<string>();
+        for (int i = 0; i < 8; i++)
+        {
+            uint code = dequeue();
+            if (code == 0)
+                break;
+            codes.Add($"0x{code:X8}");
+            if (code is 0x0A0000C1 or 0x0A000076)
+                category = "AlgorithmRejected";
+        }
+        return new(category, string.Join(',', codes));
+    }
 
     public unsafe void Dispose()
     {

@@ -6,6 +6,9 @@ using System.Runtime.InteropServices;
 using System.Security.Authentication;
 using System.Security.Cryptography.X509Certificates;
 
+if (args is ["--openssl-worker", var workerExecutable, var workerVersion, var workerAlgorithm])
+    return await OpenSslWorker.Run(workerExecutable, workerVersion, workerAlgorithm);
+
 if (args is ["--version"])
 {
     Console.WriteLine(AssessmentReports.BuildLabel);

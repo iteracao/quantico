@@ -40,6 +40,10 @@ try {
         CipherSuite = 'TLS_AES_256_GCM_SHA384'
         HandshakeSucceeded = $false
         NativeError = '0x80090331'
+        OpenSslErrorCategory = 'AlgorithmRejected'
+        OpenSslErrorCodes = '0x0A0000C1,0x0A000076'
+        CapturedCipherSuite = '0x1302'
+        CapturedClientCipherSuites = '0x1302,0x1301'
         SupportedGroups = '0x11EC'
         SignatureAlgorithms = '0x0905'
         SignatureAlgorithmsCert = 'absent'
@@ -70,7 +74,7 @@ try {
         foreach ($raw in @($thumb,$container,'synthetic-user','EXAMPLE-HOST','S-1-5-21','42424','192.0.2.7','C:\Users','deadbeef','internal-container')) {
             Assert (!$data.Contains($raw)) "Sensitive content leaked into $extension."
         }
-        foreach ($expected in 'cert-1','key-1','X25519MLKEM768','0x80090331','0x0905','36874','36867','2.16.840.1.101.3.4.3.18','10.0.26100.10068') {
+        foreach ($expected in 'cert-1','key-1','X25519MLKEM768','0x80090331','0x0905','36874','36867','2.16.840.1.101.3.4.3.18','10.0.26100.10068','AlgorithmRejected','0x0A0000C1','0x1302') {
             Assert ($data.Contains($expected)) "Missing result in $extension."
         }
         Assert (([regex]::Matches($data,'cert-1')).Count -eq 2) 'The certificate alias was inconsistent.'
@@ -103,6 +107,8 @@ try {
         '[{"Group":"X25519","Token":"fictional"}]',
         '[{"Group":"X25519","KeyContainer":"token=fictional"}]',
         '[{"Group":"X25519","PrivateKey":"fictional"}]',
+        '[{"OpenSslErrorCodes":"0x0A0000C1,provider path"}]',
+        '[{"OpenSslErrorCategory":"native debug payload"}]',
         '[{"Group":"X25519","Group":"secp256r1"}]',
         '[{"Group":"=HYPERLINK(1)"}]',
         '[{"Group":"X25519","Events":[{"EventId":36874,"Unknown":{"Computer":"EXAMPLE-HOST"}}]}]',

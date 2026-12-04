@@ -27,7 +27,9 @@ internal sealed record Finding(string Test, Verdict Status, string Detail, strin
     string? AssessmentId = null, string? ApplicationVersion = null, string? ApplicationBuild = null,
     string? StartedUtc = null, string? CompletedUtc = null, string? DurationMs = null,
     string? OsBuild = null, string? Architecture = null,
-    string? ServerProtocol = null, string? ServerCipherSuite = null, string? HandshakeConfirmation = null);
+    string? ServerProtocol = null, string? ServerCipherSuite = null, string? HandshakeConfirmation = null,
+    string? CapturedCipherSuite = null, string? CapturedClientCipherSuites = null,
+    string? OpenSslErrorCategory = null, string? OpenSslErrorCodes = null);
 
 internal static class AssessmentRules
 {

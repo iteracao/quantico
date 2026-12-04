@@ -81,6 +81,15 @@ pwsh -NoProfile -File ./tests/Test-Publication-Fixtures.ps1
 
 The framework-dependent ZIP is smaller and uses the installed .NET 10 x64 runtime. The optional self-contained ZIP includes the runtime and requires NuGet access to restore the runtime packs during packaging. Both still depend on Windows Schannel and external OpenSSL for full interoperability. Builds remain local under `dist`. Set `DOTNET_GENERATE_ASPNET_CERTIFICATE=false` before first-time manual SDK builds to suppress unrelated SDK development certificate creation. The packaging script and CI set it automatically.
 
+Run packaged acceptance on Windows x64 with trusted OpenSSL 3.5+ and Microsoft Edge. Use a fresh output directory for each build.
+
+~~~powershell
+.\Build-Distribution.ps1 -OutputDirectory dist/acceptance
+pwsh -NoProfile -File ./tests/Test-PackagedAcceptance.ps1 -Package ./dist/acceptance/quantico-win-x64-framework-dependent.zip -OpenSsl $opensslPath
+~~~
+
+The script extracts the ZIP outside the checkout, checks process interruption and native errors, runs the full packaged assessment, and opens both generated dashboards in an offline Edge session. It checks filtering, sort order in both directions, and expansion and collapse. It leaves the acceptance workspace local for review. The hosted build and privacy workflow runs the fast synthetic suite.
+
 ## Current implementation
 
 `QuantumDiagnostics` is a Windows console application written in C# for .NET 10 LTS.
@@ -94,7 +103,7 @@ Assessment is verified on Windows 11 26H2 build 26300.10075 with OpenSSL 3.5.3. 
 
 ### Interpreting TLS evidence
 
-Compare the requested tuple, the final captured ClientHello offer, and wire selection. TLS 1.3 values come from the final ServerHello and server CertificateVerify. The TLS 1.2 control uses the ServerHello and signed ECDHE ServerKeyExchange. A PASS requires handshake completion, agreement between the wire and server-reported protocol and cipher, and a requested group and signature scheme confirmed in the transcript. Missing or conflicting evidence is INCONCLUSIVE. An explicit native negotiation rejection can still be classified when a ClientHello was captured. A successful OpenSSL control narrows the comparison to the tested stacks and certificate contexts. It does not establish a vendor defect. [TLS 1.3 specification](https://www.rfc-editor.org/rfc/rfc9846.html) · [IANA TLS parameters](https://www.iana.org/assignments/tls-parameters/tls-parameters.xhtml)
+Compare the requested tuple, the final ClientHello offer, and the selected protocol parameters. TLS 1.3 values come from the final ServerHello and server CertificateVerify. The TLS 1.2 control uses the ServerHello and signed ECDHE ServerKeyExchange. A PASS requires handshake completion, agreement between the server API and transcript on protocol and cipher, agreement with an independent loopback record capture on the ClientHello offer and ServerHello cipher, and evidence for the requested group and signature scheme. Missing or conflicting evidence is INCONCLUSIVE. An explicit native negotiation rejection can still be classified when a ClientHello was captured. A successful OpenSSL control narrows the comparison to the tested stacks and certificate contexts. See the [RSA cipher evidence investigation](docs/RSA-Cipher-Evidence.md). [TLS 1.3 specification](https://www.rfc-editor.org/rfc/rfc9846.html) · [IANA TLS parameters](https://www.iana.org/assignments/tls-parameters/tls-parameters.xhtml)
 
 Windows custom-anchor laboratory trust, offline Windows system trust, and OpenSSL's default trust warnings are separate observations. The probes do not install roots. CA-issued trust controls remain on the roadmap.
 

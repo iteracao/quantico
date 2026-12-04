@@ -43,6 +43,12 @@ Require(Classify(negotiated, confirmed: false) == Verdict.INCONCLUSIVE, "Missing
 Require(Classify(negotiated, result: new ServerResult(true)) == Verdict.INCONCLUSIVE, "Missing server negotiation metadata cannot pass.");
 Require(Classify(negotiated, result: server with { Suite = "0x1302" }) == Verdict.INCONCLUSIVE, "Conflicting server evidence cannot pass.");
 Require(Classify(negotiated with { Group = "0x001D" }) == Verdict.INCOMPATIBLE, "A verified different group is a mismatch.");
+Require(Classify(negotiated, result: new(false, new OpenSslFailure("AlgorithmRejected", "0x0A0000C1"))) ==
+    Verdict.INCOMPATIBLE, "A known OpenSSL negotiation rejection must remain distinct from worker failure.");
+var unsafeError = new OpenSslFailure("file: sensitive details", "0x0A0000C1,C:\\secret");
+Require(unsafeError.Category == "WorkerExit" && unsafeError.Codes is null &&
+    Classify(negotiated, result: new(false, unsafeError)) == Verdict.INCONCLUSIVE,
+    "Worker failures must not disclose unrecognized error text.");
 const string retryRandom = "CF21AD74E59A6111BE1D8C021E65B891C2A211167ABB8C5E079E09E2C8A8339C";
 static string Message(string name, byte type, byte[] body) =>
     $"<<< TLS, Handshake, {name}\n    " +
@@ -52,6 +58,13 @@ byte[] greeting = [3, 3, .. new byte[32], 0, 0x13, 1, 0, 0, 15, 0, 43, 0, 2, 3, 
     0, 51, 0, 5, 0x11, 0xEC, 0, 1, 7];
 byte[] retry = [.. greeting];
 Convert.FromHexString(retryRandom).CopyTo(retry, 2);
+static byte[] Record(byte[] payload) => [22, 3, 3, (byte)(payload.Length >> 8), (byte)payload.Length, .. payload];
+byte[] greetingMessage = [2, 0, 0, (byte)greeting.Length, .. greeting];
+byte[] retryMessage = [2, 0, 0, (byte)retry.Length, .. retry];
+Require(TlsWireCapture.DecodeServerCipher([.. Record(retryMessage), .. Record(greetingMessage[..11]),
+    .. Record(greetingMessage[11..])]) == "0x1301", "Independent record decoding must join fragments and skip retries.");
+Require(TlsWireCapture.DecodeServerCipher(Record(greetingMessage[..11])) is null,
+    "A truncated record capture must not infer the cipher.");
 var trace = Message("ServerHello", 2, retry) + Message("ServerHello", 2, greeting) +
     Message("CertificateVerify", 15, [8, 4, 0, 1, 2]);
 Require(AssessmentTls.ReadNegotiated(trace) == negotiated, "ServerHello, retry handling, or CertificateVerify decoding changed.");

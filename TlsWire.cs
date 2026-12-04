@@ -27,7 +27,8 @@
     internal static Dictionary<string, string>? ForField(string field) => field switch
     {
         "NegotiatedProtocol" or "ServerProtocol" or "AdvertisedProtocols" => Protocols,
-        "NegotiatedCipherSuite" or "ServerCipherSuite" or "ClientHelloCipherSuites" => Ciphers,
+        "NegotiatedCipherSuite" or "ServerCipherSuite" or "CapturedCipherSuite" or "ClientHelloCipherSuites" or
+            "CapturedClientCipherSuites" => Ciphers,
         "NegotiatedGroup" or "SupportedGroups" => Groups,
         "NegotiatedSignature" or "SignatureAlgorithms" or "SignatureAlgorithmsCert" => Signatures,
         _ => null

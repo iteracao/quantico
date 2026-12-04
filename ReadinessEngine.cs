@@ -389,44 +389,33 @@ internal sealed class ReadinessEngine(Prerequisites checks, string manifest, boo
         {
             token.ThrowIfCancellationRequested();
             Console.WriteLine($"Testing independent OpenSSL {algorithm} controls...");
-            bool initialized = false;
-            try
-            {
-                using var server = new OpenSslControl(executable, checks.OpenSsl.Version!);
-                initialized = true;
-                await server.LoadIdentity(executable, algorithm, token);
-                foreach (var group in AssessmentTls.Groups)
-                    foreach (var suite in AssessmentTls.Suites)
+            foreach (var group in AssessmentTls.Groups)
+                foreach (var suite in AssessmentTls.Suites)
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (!Advertised(checks.OpenSsl.Groups, group) || !Advertised(checks.OpenSsl.Schemes, scheme) ||
+                        !Advertised(checks.OpenSsl.Suites, suite))
                     {
-                        token.ThrowIfCancellationRequested();
-                        if (!Advertised(checks.OpenSsl.Groups, group) || !Advertised(checks.OpenSsl.Schemes, scheme) ||
-                            !Advertised(checks.OpenSsl.Suites, suite))
-                        {
-                            Findings.Add(new("TlsHandshake", Verdict.NOT_SUPPORTED, "The OpenSSL client did not advertise this capability.",
-                                algorithm, "Interoperable", "OpenSSL", group, suite, Protocol: "TLS 1.3", RequestedSignature: scheme,
-                                Provider: "OpenSSL", TlsClient: "OpenSSL", TlsServer: "OpenSSL"));
-                            continue;
-                        }
-                        var result = await AssessmentTls.Run(executable, server.Serve, algorithm, "OpenSSL",
-                            "OpenSSL", group, suite, scheme, token);
+                        Findings.Add(new("TlsHandshake", Verdict.NOT_SUPPORTED, "The OpenSSL client did not advertise this capability.",
+                            algorithm, "Interoperable", "OpenSSL", group, suite, Protocol: "TLS 1.3", RequestedSignature: scheme,
+                            Provider: "OpenSSL", TlsClient: "OpenSSL", TlsServer: "OpenSSL"));
+                        continue;
+                    }
+                    try
+                    {
+                        var result = await AssessmentTls.Run(executable, null, algorithm, "OpenSSL",
+                            "OpenSSL", group, suite, scheme, token, workerVersion: checks.OpenSsl.Version);
                         Findings.Add(result);
                         Console.WriteLine($"  {group,-16} {suite,-24} {result.Status}");
                     }
-            }
-            catch (Exception error) when (error is DllNotFoundException or EntryPointNotFoundException or CryptographicException)
-            {
-                var status = error is CryptographicException ? Verdict.INCONCLUSIVE : Verdict.PREREQUISITE_MISSING;
-                Findings.Add(new("OpenSslControl", status,
-                    "The independent OpenSSL server could not prepare its in-memory identity. Check matching runtime DLLs and provider support.",
-                    algorithm, "Interoperable", "OpenSSL", NativeError: AssessmentRules.ErrorCode(error),
-                    Provider: "OpenSSL", TlsClient: "OpenSSL", TlsServer: "OpenSSL"));
-            }
-            finally
-            {
-                if (initialized)
-                    Findings.Add(new("Cleanup", Verdict.PASS, "Released the in-memory OpenSSL server identity and context.",
-                        algorithm, Origin: "OpenSSL", Provider: "OpenSSL"));
-            }
+                    catch (TimeoutException)
+                    {
+                        Findings.Add(new("Cleanup", Verdict.FAIL, "OpenSSL worker termination could not be verified.",
+                            algorithm, Origin: "OpenSSL", Group: group, CipherSuite: suite, Provider: "OpenSSL"));
+                        Console.WriteLine($"  {group,-16} {suite,-24} worker cleanup unverified");
+                        token.ThrowIfCancellationRequested();
+                    }
+                }
         }
     }
 

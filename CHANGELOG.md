@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Isolates OpenSSL server controls in per-handshake workers and records bounded numeric OpenSSL error codes and categories.
+- Compares the OpenSSL transcript against an independent loopback record capture and adds packaged runtime and offline browser acceptance checks.
+
 - Verifies TLS protocol, cipher suite, group, and signature scheme from wire and endpoint evidence. Records missing or conflicting evidence separately.
 - Adds matched ECDSA profiles and independent in-memory OpenSSL controls. Separates laboratory and system trust observations.
 - Adds offline local and sanitized dashboards with structured evidence, run metadata, filtering, sorting, and cleanup reporting.

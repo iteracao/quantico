@@ -17,7 +17,8 @@ internal sealed class PrivacyReport
         "RequestedSignature", "AdvertisedProtocols", "NegotiatedProtocol", "NegotiatedCipherSuite", "NegotiatedGroup",
         "NegotiatedSignature", "Provider", "TlsClient", "TlsServer", "TrustContext", "TrustResult", "Recovery",
         "ReportId", "ApplicationVersion", "ApplicationBuild", "DurationSeconds", "OsBuild", "Architecture",
-        "ServerProtocol", "ServerCipherSuite", "HandshakeConfirmation"
+        "ServerProtocol", "ServerCipherSuite", "HandshakeConfirmation", "CapturedCipherSuite", "CapturedClientCipherSuites",
+        "OpenSslErrorCategory", "OpenSslErrorCodes"
     ];
 
     private static readonly HashSet<string> Discard = new(StringComparer.OrdinalIgnoreCase)
@@ -319,7 +320,9 @@ internal sealed class PrivacyReport
         "HandshakeSucceeded" => (name, Validate(value, "True|False|true|false").ToLowerInvariant()),
         "ClientExit" => (name, Validate(value, @"(?:-?[0-9]{1,10})?")),
         "NativeError" => (name, Validate(value, @"(?:0x[0-9a-fA-F]{8}(?:,0x[0-9a-fA-F]{8})*)?")),
-        "ClientHelloCipherSuites" or "SupportedGroups" or "SignatureAlgorithms" or "SignatureAlgorithmsCert" =>
+        "OpenSslErrorCodes" => (name, Validate(value, @"0x[0-9A-F]{8}(?:,0x[0-9A-F]{8}){0,7}")),
+        "OpenSslErrorCategory" => (name, Validate(value, "RuntimeCompatibility|Context|Identity|Socket|TlsProtocol|PeerClosed|Timeout|WorkerFailure|WorkerExit|AlgorithmRejected")),
+        "ClientHelloCipherSuites" or "CapturedClientCipherSuites" or "SupportedGroups" or "SignatureAlgorithms" or "SignatureAlgorithmsCert" =>
             (name, Validate(value, @"(?:absent|0x[0-9a-fA-F]{4}(?:,0x[0-9a-fA-F]{4})*)?")),
         "Oid" => (name, ValidateOid(value)),
         "Component" => (name, Validate(value, "schannel[.]dll|ncryptsslp[.]dll|ncrypt[.]dll|ncryptprov[.]dll|bcryptprimitives[.]dll|crypt32[.]dll|symcryptk[.]dll|OpenSSL|[.]NET|Windows")),
@@ -332,7 +335,7 @@ internal sealed class PrivacyReport
         "Variant" => (name, Validate(value, "SlhDsa(?:Sha2_|Shake)(?:128|192|256)[fs]|MLDsa(?:44|65|87)With(?:ECDsa(?:P256|P384|P521|BrainpoolP256r1|BrainpoolP384r1)|Ed25519|Ed448|RSA(?:2048|3072|4096)(?:Pss|Pkcs15))")),
         "AdvertisedProtocols" => (name, Validate(value, @"0x[0-9A-Fa-f]{4}(?:,0x[0-9A-Fa-f]{4})*")),
         "NegotiatedProtocol" or "NegotiatedCipherSuite" or "NegotiatedGroup" or "NegotiatedSignature" or
-            "ServerProtocol" or "ServerCipherSuite" =>
+            "ServerProtocol" or "ServerCipherSuite" or "CapturedCipherSuite" =>
             (name, Validate(value, @"0x[0-9A-Fa-f]{4}")),
         "HandshakeConfirmation" => (name, Validate(value, "OpenSSL summary|Both Finished messages|Missing")),
         "TlsClient" or "TlsServer" => (name, Validate(value, "Schannel|OpenSSL")),

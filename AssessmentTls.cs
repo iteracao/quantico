@@ -22,31 +22,50 @@ internal static class AssessmentTls
             algorithm, origin, "Schannel", group, suite, scheme, token, tls12);
 
     internal static async Task<Finding> Run(string openSsl,
-        Func<TcpListener, CancellationToken, Task<ServerResult>> serve, string algorithm, string origin,
-        string serverName, string group, string suite, string scheme, CancellationToken token, bool tls12 = false)
+        Func<TcpListener, CancellationToken, Task<ServerResult>>? serve, string algorithm, string origin,
+        string serverName, string group, string suite, string scheme, CancellationToken token, bool tls12 = false,
+        Version? workerVersion = null)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(TimeSpan.FromSeconds(15));
-        var listener = CreateListener();
+        using var listener = CreateListener();
+        using var capture = new TlsWireCapture();
+        OpenSslWorker? worker = null;
+        Task? proxy = null;
         Task<ServerResult>? server = null;
         string protocol = tls12 ? "TLS 1.2" : "TLS 1.3";
         if (tls12)
             suite = "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256";
         try
         {
-            listener.Start();
-            int port = ((IPEndPoint)listener.LocalEndpoint).Port;
-            server = serve(listener, deadline.Token);
+            int serverPort;
+            if (workerVersion is not null)
+            {
+                worker = await OpenSslWorker.Start(openSsl, workerVersion, algorithm, deadline.Token);
+                serverPort = worker.Port;
+                server = worker.Result(deadline.Token);
+            }
+            else
+            {
+                listener.Start();
+                serverPort = ((IPEndPoint)listener.LocalEndpoint).Port;
+                server = serve!(listener, deadline.Token);
+            }
+            proxy = capture.Forward(serverPort, deadline.Token);
             string[] mode = tls12 ? ["-tls1_2", "-cipher", "ECDHE-RSA-AES128-GCM-SHA256"] :
                 ["-tls1_3", "-ciphersuites", suite];
             var peer = await LocalProcess.Run(openSsl,
-                ["s_client", "-connect", $"127.0.0.1:{port}", "-servername", "localhost", .. mode,
+                ["s_client", "-connect", $"127.0.0.1:{capture.Port}", "-servername", "localhost", .. mode,
                  "-groups", group, "-sigalgs", scheme, "-brief", "-msg", "-ign_eof", "-no_ticket"],
                 deadline.Token, timeoutSeconds: 12);
             if (peer.ExitCode == ProcessOutput.Unavailable || !peer.Output.Contains("ClientHello", StringComparison.Ordinal))
                 deadline.Cancel();
 
             var serverResult = await server;
+            deadline.Cancel();
+            await proxy;
+            string? capturedSuite = capture.CipherSuite;
+            var capturedOffer = capture.Offer;
             var offer = ReadOpenSslOffer(peer.Output);
             var observed = ReadNegotiated(peer.Output);
             bool peerConfirmed = peer.Error.Contains("CONNECTION ESTABLISHED", StringComparison.Ordinal) ||
@@ -54,6 +73,10 @@ internal static class AssessmentTls
             bool bothFinished = ContainsFinished(peer.Output, "<<<") && ContainsFinished(peer.Output, ">>>");
             bool established = peerConfirmed || bothFinished;
             var status = ClassifyNegotiation(serverResult, established, offer, observed, protocol, suite, group, scheme);
+            bool independentAgreement = capturedSuite is not null && capturedSuite == observed.Suite &&
+                capturedOffer is not null && capturedOffer == offer;
+            if (serverResult.Success && !independentAgreement)
+                status = Verdict.INCONCLUSIVE;
             string detail = status switch
             {
                 Verdict.PASS => "Both peers completed the handshake. Wire negotiation matches all requested parameters.",
@@ -62,6 +85,8 @@ internal static class AssessmentTls
                 Verdict.INCOMPATIBLE => "Completed negotiation differs from the requested parameters.",
                 _ => "The peers did not provide complete, consistent handshake evidence."
             };
+            if (serverResult.Success && !independentAgreement)
+                detail += " The loopback capture and OpenSSL transcript did not corroborate each other.";
             bool trustWarning = peer.Error.Contains("Verification error:", StringComparison.Ordinal) ||
                 peer.Error.Contains("verify error:", StringComparison.Ordinal);
             if (trustWarning)
@@ -72,7 +97,11 @@ internal static class AssessmentTls
 
             return Result(status, detail) with
             {
-                NativeError = serverResult.Error is null ? null : AssessmentRules.ErrorCode(serverResult.Error),
+                NativeError = serverResult.Error is null or OpenSslFailure ? null : AssessmentRules.ErrorCode(serverResult.Error),
+                OpenSslErrorCategory = (serverResult.Error as OpenSslFailure)?.Category,
+                OpenSslErrorCodes = (serverResult.Error as OpenSslFailure)?.Codes,
+                CapturedCipherSuite = capturedSuite,
+                CapturedClientCipherSuites = capturedOffer?.Suites,
                 ClientHelloCipherSuites = offer?.Suites, SupportedGroups = offer?.Groups, SignatureAlgorithms = offer?.Schemes,
                 SignatureAlgorithmsCert = offer?.CertificateSchemes, AdvertisedProtocols = offer?.Protocols,
                 NegotiatedProtocol = observed.Protocol, NegotiatedCipherSuite = observed.Suite,
@@ -84,14 +113,38 @@ internal static class AssessmentTls
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested)
         {
-            return Result(Verdict.INCONCLUSIVE, "TLS deadline elapsed.");
+            return Result(Verdict.INCONCLUSIVE, "TLS deadline elapsed.") with
+            {
+                OpenSslErrorCategory = workerVersion is null ? null : "Timeout"
+            };
+        }
+        catch (Exception error) when (workerVersion is not null &&
+            error is IOException or System.ComponentModel.Win32Exception)
+        {
+            var failure = error as OpenSslFailure ?? new OpenSslFailure("WorkerFailure");
+            return Result(failure.Category == "RuntimeCompatibility" ? Verdict.PREREQUISITE_MISSING : Verdict.INCONCLUSIVE,
+                $"Independent OpenSSL control: {failure.Category}.") with
+            {
+                OpenSslErrorCategory = failure.Category, OpenSslErrorCodes = failure.Codes
+            };
         }
         finally
         {
             deadline.Cancel();
             listener.Stop();
-            if (server is not null)
-                await server;
+            try
+            {
+                if (proxy is not null)
+                    await proxy;
+                if (server is not null)
+                    await server;
+            }
+            catch (OperationCanceledException) when (deadline.IsCancellationRequested) { }
+            finally
+            {
+                if (worker is not null)
+                    await worker.DisposeAsync();
+            }
         }
 
         Finding Result(Verdict status, string message) => new(tls12 ? "TlsProtocol" : "TlsHandshake", status,
@@ -104,7 +157,11 @@ internal static class AssessmentTls
         NegotiatedTls actual, string protocol, string suite, string group, string signature)
     {
         if (!server.Success)
+        {
+            if (server.Error is OpenSslFailure failure)
+                return offer is not null && failure.Category == "AlgorithmRejected" ? Verdict.INCOMPATIBLE : Verdict.INCONCLUSIVE;
             return server.Error is null || offer is null ? Verdict.INCONCLUSIVE : AssessmentRules.ForException(server.Error);
+        }
         if (!established || offer is null || actual.Protocol is null || actual.Suite is null ||
             actual.Group is null || actual.Signature is null)
             return Verdict.INCONCLUSIVE;

@@ -225,6 +225,13 @@ internal static class AssessmentDashboard
     {
         if (value.Length == 0)
             return empty;
+        if (field == "OpenSslErrorCodes")
+            return string.Join(", ", value.Split(',').Select(id => id + (id switch
+            {
+                "0x0A0000C1" => " (no shared cipher)",
+                "0x0A000076" => " (no suitable signature algorithm)",
+                _ => ""
+            })));
         if (field == "NativeError")
             return string.Join(", ", value.Split(',').Select(id => id + (id.ToUpperInvariant() switch
             {
