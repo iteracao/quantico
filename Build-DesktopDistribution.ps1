@@ -15,6 +15,11 @@ $env:DOTNET_GENERATE_ASPNET_CERTIFICATE = 'false'
 dotnet publish $project -c Release -r win-x64 --self-contained $SelfContained.IsPresent.ToString().ToLowerInvariant() -warnaserror -p:DebugType=none -o $bundle
 if ($LASTEXITCODE) { throw 'Desktop publish failed.' }
 
+# Native NuGet dependencies can include PDBs even when managed symbols are disabled.
+Get-ChildItem -LiteralPath $bundle -File -Filter '*.pdb' -Recurse | ForEach-Object {
+    Remove-Item -LiteralPath $_.FullName
+}
+
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'LICENSE') -Destination $bundle
 $noticeFolder = Join-Path $bundle 'third-party-notices'
 New-Item -ItemType Directory -Path $noticeFolder | Out-Null

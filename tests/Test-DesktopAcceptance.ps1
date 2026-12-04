@@ -144,6 +144,11 @@ try {
             $sum=(Get-Content -LiteralPath "$zip.sha256" -Raw).Trim()
             if($sum -notmatch '^[a-fA-F0-9]{64}$' -or (Get-FileHash -LiteralPath $zip).Hash -ne $sum){ throw 'Package checksum mismatch.' }
             Expand-Archive -LiteralPath $zip -DestinationPath $location
+            $unexpected = Get-ChildItem -LiteralPath $location -File -Recurse -Force | Where-Object {
+                $relative = $_.FullName.Substring($location.Length + 1)
+                $relative -match '(?i)(^|[\\/])(?:local-evidence|public-reports|obj|bin|\.git|\.vs)(?:[\\/]|$)|\.(?:pdb|cs|ps1|zip|log|pfx|p12|pem|pcapng?|evtx)$'
+            }
+            if ($unexpected) { throw 'Package contains development artifacts or private evidence.' }
             $stdout=Join-Path $location 'version.log'
             $proc=Start-Process $exe -ArgumentList '--version --full' -WindowStyle Hidden -PassThru -RedirectStandardOutput $stdout
             $handle=$proc.Handle
