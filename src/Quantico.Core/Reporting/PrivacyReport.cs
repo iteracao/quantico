@@ -41,7 +41,7 @@ internal sealed class PrivacyReport
     private readonly Dictionary<string, string> certificates = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> containers = new(StringComparer.OrdinalIgnoreCase);
 
-    public static int Run(string input, string output)
+    internal static ExportResult Export(string input, string output)
     {
         try
         {
@@ -68,15 +68,13 @@ internal sealed class PrivacyReport
                 scanDocument = scanDocument.Replace(oid, "<oid>", StringComparison.Ordinal);
             Scan(scanDocument);
             WriteNew(output, document);
-            Console.WriteLine($"Sanitized report created locally ({rows.Length} records).");
-            return 0;
+            return new(ExportStatus.Success, output, rows.Length);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or FormatException
             or JsonException or XmlException or ArgumentException or RegexMatchTimeoutException)
         {
             // Parser errors and paths may themselves contain sensitive data.
-            Console.Error.WriteLine("Public export blocked. Check the report schema, format, and output location.");
-            return 1;
+            return new(ExportStatus.Blocked);
         }
     }
 

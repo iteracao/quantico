@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
-using System.Reflection;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -12,16 +11,15 @@ internal sealed class OpenSslWorker : IAsyncDisposable
 
     private OpenSslWorker(Process process) => this.process = process;
 
-    internal static async Task<OpenSslWorker> Start(string executable, Version version, string algorithm, CancellationToken token)
+    internal static async Task<OpenSslWorker> Start(OpenSslWorkerHost host, string executable, Version version, string algorithm, CancellationToken token)
     {
-        string host = Environment.ProcessPath!;
-        var start = new ProcessStartInfo(host)
+        var start = new ProcessStartInfo(host.Executable)
         {
             UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true
         };
-        if (Path.GetFileNameWithoutExtension(host).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
-            start.ArgumentList.Add(Assembly.GetExecutingAssembly().Location);
+        if (host.ManagedEntryPoint is { } entryPoint)
+            start.ArgumentList.Add(entryPoint);
         foreach (var argument in new[] { "--openssl-worker", executable, version.ToString(), algorithm })
             start.ArgumentList.Add(argument);
         var process = Process.Start(start) ?? throw new IOException("OpenSSL worker did not start.");
@@ -95,14 +93,14 @@ internal sealed class OpenSslWorker : IAsyncDisposable
         }
     }
 
-    internal static async Task<int> Run(string executable, string version, string algorithm)
+    internal static async Task<int> Run(string executable, string version, string algorithm, Stream? parentPipe, TextWriter output)
     {
         if (!OperatingSystem.IsWindows() || !Version.TryParse(version, out var expected) ||
-            algorithm is not ("RSA" or "ECDSA" or "ML-DSA-65") || !Console.IsInputRedirected)
+            algorithm is not ("RSA" or "ECDSA" or "ML-DSA-65") || parentPipe is null)
             return 2;
         _ = Task.Run(() =>
         {
-            _ = Console.OpenStandardInput().ReadByte();
+            _ = parentPipe.ReadByte();
             Environment.Exit(130);
         });
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
@@ -112,17 +110,17 @@ internal sealed class OpenSslWorker : IAsyncDisposable
             await server.LoadIdentity(executable, algorithm, deadline.Token);
             using var listener = new TcpListener(IPAddress.Loopback, 0) { ExclusiveAddressUse = true };
             listener.Start();
-            Send(new(Port: ((IPEndPoint)listener.LocalEndpoint).Port));
+            Send(output, new(Port: ((IPEndPoint)listener.LocalEndpoint).Port));
             var result = await server.Serve(listener, deadline.Token);
             if (result.Success)
-                Send(new(Success: true, Protocol: result.Protocol, Suite: result.Suite));
+                Send(output, new(Success: true, Protocol: result.Protocol, Suite: result.Suite));
             else
-                Send(Failure(result.Error));
+                Send(output, Failure(result.Error));
             return result.Success ? 0 : 1;
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
-            Send(Failure(error));
+            Send(output, Failure(error));
             return 1;
         }
     }
@@ -135,7 +133,7 @@ internal sealed class OpenSslWorker : IAsyncDisposable
         _ => new(Category: "WorkerFailure")
     };
 
-    private static void Send(Message message) => Console.WriteLine(JsonSerializer.Serialize(message));
+    private static void Send(TextWriter output, Message message) => output.WriteLine(JsonSerializer.Serialize(message));
 
     private sealed record Message(int Port = 0, bool Success = false, string? Protocol = null,
         string? Suite = null, string? Category = null, string? Codes = null);

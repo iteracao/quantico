@@ -5,7 +5,8 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 
 [SupportedOSPlatform("windows")]
-internal sealed class ReadinessEngine(Prerequisites checks, string manifest, bool machineKeys)
+internal sealed class ReadinessEngine(Prerequisites checks, string manifest, bool machineKeys,
+    OpenSslWorkerHost? workerHost, IProgress<AssessmentProgress>? progress)
 {
     internal List<Finding> Findings => checks.Findings;
     private static readonly string[] Algorithms = ["RSA", "ECDSA", "ML-DSA-44", "ML-DSA-65", "ML-DSA-87"];
@@ -62,6 +63,8 @@ internal sealed class ReadinessEngine(Prerequisites checks, string manifest, boo
 
     internal async Task RunFull(bool allowLabKeys, CancellationToken token)
     {
+        int reported = Findings.Count;
+
         foreach (var (name, algorithm) in new[]
         {
             ("ML-KEM-512", MLKemAlgorithm.MLKem512), ("ML-KEM-768", MLKemAlgorithm.MLKem768),
@@ -110,6 +113,7 @@ internal sealed class ReadinessEngine(Prerequisites checks, string manifest, boo
                 TlsClient: "Schannel"));
         }
 
+        ReportProbeFindings(ref reported);
         if (!allowLabKeys)
         {
             Findings.Add(new("Certificate", Verdict.PREREQUISITE_MISSING,
@@ -123,12 +127,24 @@ internal sealed class ReadinessEngine(Prerequisites checks, string manifest, boo
             foreach (var algorithm in Algorithms)
             {
                 token.ThrowIfCancellationRequested();
-                Console.WriteLine($"Certificate profile {++profile}/{2 * Algorithms.Length} | {origin} {algorithm}");
+                progress?.Report(new(AssessmentStage.Probes, AssessmentProgressKind.CertificateProfile,
+                    Algorithm: algorithm, Origin: origin, Index: profile + 1, Total: 2 * Algorithms.Length));
+                profile++;
                 await RunCertificate(origin, algorithm, token);
+                ReportProbeFindings(ref reported);
             }
 
         await CorrelateEvents(token);
         await RunPositiveControls(token);
+        ReportProbeFindings(ref reported);
+    }
+
+    private void ReportProbeFindings(ref int reported)
+    {
+        if (progress is null)
+            return;
+        for (; reported < Findings.Count; reported++)
+            progress.Report(new(AssessmentStage.Probes, AssessmentProgressKind.Finding, Findings[reported]));
     }
 
     private async Task RunCertificate(string origin, string algorithm, CancellationToken token)
@@ -224,7 +240,7 @@ internal sealed class ReadinessEngine(Prerequisites checks, string manifest, boo
                     }
                     tlsWindows.Add((Findings.Count, started, DateTimeOffset.UtcNow));
                     Findings.Add(result);
-                    Console.WriteLine($"  {group,-16} {suite,-24} {result.Status}");
+                    progress?.Report(new(AssessmentStage.Probes, AssessmentProgressKind.TlsCase, result));
                 }
         }
         catch (Exception error) when (error is CryptographicException or NotSupportedException or IOException or
@@ -381,6 +397,14 @@ internal sealed class ReadinessEngine(Prerequisites checks, string manifest, boo
             return;
         }
 
+        if (workerHost is null)
+        {
+            Findings.Add(new("OpenSslControl", Verdict.PREREQUISITE_MISSING,
+                "The host did not configure an isolated OpenSSL worker process.",
+                Origin: "OpenSSL", TlsClient: "OpenSSL", TlsServer: "OpenSSL"));
+            return;
+        }
+
         string executable = checks.OpenSsl.Path!;
         foreach (var (algorithm, scheme) in new[]
         {
@@ -388,7 +412,7 @@ internal sealed class ReadinessEngine(Prerequisites checks, string manifest, boo
         })
         {
             token.ThrowIfCancellationRequested();
-            Console.WriteLine($"Testing independent OpenSSL {algorithm} controls...");
+            progress?.Report(new(AssessmentStage.Probes, AssessmentProgressKind.OpenSslControl, Algorithm: algorithm));
             foreach (var group in AssessmentTls.Groups)
                 foreach (var suite in AssessmentTls.Suites)
                 {
@@ -404,15 +428,16 @@ internal sealed class ReadinessEngine(Prerequisites checks, string manifest, boo
                     try
                     {
                         var result = await AssessmentTls.Run(executable, null, algorithm, "OpenSSL",
-                            "OpenSSL", group, suite, scheme, token, workerVersion: checks.OpenSsl.Version);
+                            "OpenSSL", group, suite, scheme, token, workerVersion: checks.OpenSsl.Version, workerHost: workerHost);
                         Findings.Add(result);
-                        Console.WriteLine($"  {group,-16} {suite,-24} {result.Status}");
+                        progress?.Report(new(AssessmentStage.Probes, AssessmentProgressKind.TlsCase, result));
                     }
                     catch (TimeoutException)
                     {
-                        Findings.Add(new("Cleanup", Verdict.FAIL, "OpenSSL worker termination could not be verified.",
-                            algorithm, Origin: "OpenSSL", Group: group, CipherSuite: suite, Provider: "OpenSSL"));
-                        Console.WriteLine($"  {group,-16} {suite,-24} worker cleanup unverified");
+                        var finding = new Finding("Cleanup", Verdict.FAIL, "OpenSSL worker termination could not be verified.",
+                            algorithm, Origin: "OpenSSL", Group: group, CipherSuite: suite, Provider: "OpenSSL");
+                        Findings.Add(finding);
+                        progress?.Report(new(AssessmentStage.Probes, AssessmentProgressKind.TlsCase, finding));
                         token.ThrowIfCancellationRequested();
                     }
                 }

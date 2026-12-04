@@ -2,6 +2,8 @@
 
 ## Current baseline
 
+- Shared assessment and reporting API with a separate CLI adapter and an integration boundary for a future desktop host.
+
 - Windows prerequisite discovery, interactive and unattended assessment, and consent-based local workspace setup.
 - Automatic short-lived localhost identities, manifest-based recovery, native credential acquisition, and reproducible loopback tests.
 - Preserved diagnostic commands and the 24-case regression matrix. Full assessment records requested, offered, and wire-selected TLS parameters, adds matched ECDSA and OpenSSL controls, and produces local and sanitized offline dashboards.

@@ -24,7 +24,7 @@ internal static class AssessmentTls
     internal static async Task<Finding> Run(string openSsl,
         Func<TcpListener, CancellationToken, Task<ServerResult>>? serve, string algorithm, string origin,
         string serverName, string group, string suite, string scheme, CancellationToken token, bool tls12 = false,
-        Version? workerVersion = null)
+        Version? workerVersion = null, OpenSslWorkerHost? workerHost = null)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(TimeSpan.FromSeconds(15));
@@ -41,7 +41,7 @@ internal static class AssessmentTls
             int serverPort;
             if (workerVersion is not null)
             {
-                worker = await OpenSslWorker.Start(openSsl, workerVersion, algorithm, deadline.Token);
+                worker = await OpenSslWorker.Start(workerHost ?? throw new InvalidOperationException("The OpenSSL worker host is missing."), openSsl, workerVersion, algorithm, deadline.Token);
                 serverPort = worker.Port;
                 server = worker.Result(deadline.Token);
             }

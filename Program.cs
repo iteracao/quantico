@@ -7,11 +7,12 @@ using System.Security.Authentication;
 using System.Security.Cryptography.X509Certificates;
 
 if (args is ["--openssl-worker", var workerExecutable, var workerVersion, var workerAlgorithm])
-    return await OpenSslWorker.Run(workerExecutable, workerVersion, workerAlgorithm);
+    return await OpenSslWorker.Run(workerExecutable, workerVersion, workerAlgorithm,
+        Console.IsInputRedirected ? Console.OpenStandardInput() : null, Console.Out);
 
 if (args is ["--version"] or ["--version", "--full"])
 {
-    Console.WriteLine(args.Length == 1 ? AssessmentReports.BuildLabel : AssessmentReports.FullBuildLabel);
+    Console.WriteLine(args.Length == 1 ? ReadinessCommand.Identity.BuildLabel : ReadinessCommand.Identity.FullBuildLabel);
     return 0;
 }
 
@@ -22,7 +23,7 @@ if (ReadinessCommand.Matches(args[0]))
     return await ReadinessCommand.Run(args);
 
 if (args is ["--export-public", var evidencePath, var reportPath])
-    return PrivacyReport.Run(evidencePath, reportPath);
+    return ReadinessCommand.ExportEvidence(evidencePath, reportPath);
 
 if (args is ["--help"] or ["-h"])
 {

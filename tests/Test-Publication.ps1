@@ -3,7 +3,7 @@ $root = Split-Path $PSScriptRoot -Parent
 $files = @(git -C $root ls-files)
 if ($LASTEXITCODE -ne 0) { throw 'Unable to list publication candidates.' }
 
-$approved = '^(?:LICENSE|\.gitignore|\.gitattributes|\.github/workflows/[A-Za-z0-9-]+\.ya?ml|[A-Za-z0-9-]+\.(?:cs|csproj|md|ps1)|docs/[A-Za-z0-9-]+\.md|tests/(?:[A-Za-z0-9-]+\.ps1|AssessmentTests/[A-Za-z0-9-]+\.(?:cs|csproj)))$'
+$approved = '^(?:LICENSE|\.gitignore|\.gitattributes|\.github/workflows/[A-Za-z0-9-]+\.ya?ml|[A-Za-z0-9-]+\.(?:cs|csproj|md|ps1)|docs/[A-Za-z0-9-]+\.md|src/Quantico\.slnx|src/Quantico\.Core/(?:Quantico\.Core\.csproj|(?:Application|Contracts|OpenSsl|Reporting|Windows)/[A-Za-z0-9-]+\.cs)|tests/(?:[A-Za-z0-9-]+\.ps1|AssessmentTests/[A-Za-z0-9-]+\.(?:cs|csproj)))$'
 $unexpected = $files | Where-Object {
     $_ -cnotmatch $approved -or $_ -match '(?i)(?:-public-report|\.local\.|\.user\.|\.generated\.)'
 }

@@ -109,6 +109,10 @@ Acceptance returns `0` when checks pass with any documented skips, `1` for asser
 
 Standalone acceptance JSON and HTML are written to a fresh subfolder under `local-evidence` by default. `-ReportDirectory` overrides the destination. The temporary workspace is removed after a passing run by default. `-Retain Always` keeps packages, local evidence and logs, while `-Retain Never` removes the owned workspace even after a failure unless the resource inventory is unsafe or unverified. Hosted CI runs native-only packaged checks alongside the existing regression job. Elevated and installation-specific runs stay separate. See the [acceptance coverage and boundaries](docs/CLI-Acceptance.md).
 
+## Source architecture
+
+The .NET 10 solution is at [src/Quantico.slnx](src/Quantico.slnx). The CLI and future hosts share the same assessment and reporting services. Build all projects with **dotnet build src/Quantico.slnx -c Release -warnaserror**. Existing root build, packaging and acceptance commands remain supported. [Shared engine and integration guide](docs/Shared-Assessment-Engine.md)
+
 ## Current implementation
 
 `QuantumDiagnostics` is a Windows console application written in C# for .NET 10 LTS.

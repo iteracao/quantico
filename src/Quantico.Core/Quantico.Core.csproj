@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="Quantico" />
+    <InternalsVisibleTo Include="QuantumDiagnostics" />
+    <InternalsVisibleTo Include="Quantico.AssessmentTests" />
+  </ItemGroup>
+</Project>

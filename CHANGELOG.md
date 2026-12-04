@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Extracts a shared .NET 10 assessment library with typed progress, consent, findings, history, cleanup, and privacy export services. Retains the existing CLI and worker protocol.
+
 - Adds a unified CLI acceptance harness for both Windows x64 package flavors, with isolated cancellation, opt-in machine-key validation, resource inventory checks, and offline JSON and HTML run reports.
 - Runs native-only packaged acceptance in GitHub Actions and supports separate local live OpenSSL and browser checks.
 

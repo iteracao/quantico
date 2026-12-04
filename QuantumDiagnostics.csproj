@@ -10,7 +10,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Remove="tests/**/*.cs" />
+    <Compile Remove="tests/**/*.cs;src/**/*.cs" />
+    <ProjectReference Include="src/Quantico.Core/Quantico.Core.csproj" />
     <InternalsVisibleTo Include="Quantico.AssessmentTests" />
   </ItemGroup>
 
