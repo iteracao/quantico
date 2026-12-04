@@ -18,7 +18,16 @@ internal sealed record Finding(string Test, Verdict Status, string Detail, strin
     string? Level = null, string? Origin = null, string? Group = null, string? CipherSuite = null,
     string? NativeError = null, string? Oid = null, string? Component = null, string? ComponentVersion = null,
     string? ClientHelloCipherSuites = null, string? SupportedGroups = null, string? SignatureAlgorithms = null,
-    string? SignatureAlgorithmsCert = null, string? EventIds = null, string? PeerSignature = null, string? Protocol = null, string? Variant = null);
+    string? SignatureAlgorithmsCert = null, string? EventIds = null, string? PeerSignature = null, string? Protocol = null, string? Variant = null,
+    string? RequestedSignature = null, string? AdvertisedProtocols = null,
+    string? NegotiatedProtocol = null, string? NegotiatedCipherSuite = null,
+    string? NegotiatedGroup = null, string? NegotiatedSignature = null,
+    string? Provider = null, string? TlsClient = null, string? TlsServer = null,
+    string? TrustContext = null, string? TrustResult = null, string? Recovery = null,
+    string? AssessmentId = null, string? ApplicationVersion = null, string? ApplicationBuild = null,
+    string? StartedUtc = null, string? CompletedUtc = null, string? DurationMs = null,
+    string? OsBuild = null, string? Architecture = null,
+    string? ServerProtocol = null, string? ServerCipherSuite = null, string? HandshakeConfirmation = null);
 
 internal static class AssessmentRules
 {
@@ -88,7 +97,8 @@ internal sealed class Prerequisites
         {
             Findings.Add(new("System", Verdict.PASS,
                 $"Windows {windows?.GetValue("DisplayVersion")} {windows?.GetValue("EditionID")} " +
-                $"build {Environment.OSVersion.Version.Build}.{windows?.GetValue("UBR")} ({RuntimeInformation.OSArchitecture})."));
+                $"build {Environment.OSVersion.Version.Build}.{windows?.GetValue("UBR")} ({RuntimeInformation.OSArchitecture}).",
+                OsBuild: $"{Environment.OSVersion.Version.Build}.{windows?.GetValue("UBR")}", Architecture: RuntimeInformation.OSArchitecture.ToString()));
         }
         Findings.Add(new("Runtime", Environment.Version.Major >= 10 ? Verdict.PASS : Verdict.PREREQUISITE_MISSING,
             RuntimeInformation.FrameworkDescription, Component: ".NET", ComponentVersion: Environment.Version.ToString()));

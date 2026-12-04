@@ -31,6 +31,43 @@ Require(AssessmentRules.ForNative(unchecked((int)0x80090029)) == Verdict.NOT_SUP
 Require(AssessmentRules.ForException(new UnauthorizedAccessException()) == Verdict.ACCESS_DENIED, "Access classification.");
 Require(AssessmentRules.ForException(new TimeoutException()) == Verdict.INCONCLUSIVE, "Deadline classification.");
 Require(AssessmentTls.DecodeHello([1, 0, 0, 90]) is null, "A truncated ClientHello must be rejected.");
+var server = new ServerResult(true, Protocol: "0x0304", Suite: "0x1301");
+var offer = new ClientOffer("0x1301", "0x11EC,0x001D", "0x0804", "absent", "0x0304");
+var negotiated = new NegotiatedTls("0x0304", "0x1301", "0x11EC", "0x0804");
+Verdict Classify(NegotiatedTls actual, bool confirmed = true, ServerResult? result = null) =>
+    AssessmentTls.ClassifyNegotiation(result ?? server, confirmed, offer, actual, "TLS 1.3",
+        "TLS_AES_128_GCM_SHA256", "X25519MLKEM768", "rsa_pss_rsae_sha256");
+Require(Classify(negotiated) == Verdict.PASS, "A complete, matching tuple must pass.");
+Require(Classify(negotiated with { Group = null }) == Verdict.INCONCLUSIVE, "Requested group cannot substitute for wire evidence.");
+Require(Classify(negotiated, confirmed: false) == Verdict.INCONCLUSIVE, "Missing peer confirmation cannot pass.");
+Require(Classify(negotiated, result: new ServerResult(true)) == Verdict.INCONCLUSIVE, "Missing server negotiation metadata cannot pass.");
+Require(Classify(negotiated, result: server with { Suite = "0x1302" }) == Verdict.INCONCLUSIVE, "Conflicting server evidence cannot pass.");
+Require(Classify(negotiated with { Group = "0x001D" }) == Verdict.INCOMPATIBLE, "A verified different group is a mismatch.");
+const string retryRandom = "CF21AD74E59A6111BE1D8C021E65B891C2A211167ABB8C5E079E09E2C8A8339C";
+static string Message(string name, byte type, byte[] body) =>
+    $"<<< TLS, Handshake, {name}\n    " +
+    string.Join(' ', new byte[] { type, 0, (byte)(body.Length >> 8), (byte)body.Length }
+        .Concat(body).Select(value => $"{value:x2}")) + "\n";
+byte[] greeting = [3, 3, .. new byte[32], 0, 0x13, 1, 0, 0, 15, 0, 43, 0, 2, 3, 4,
+    0, 51, 0, 5, 0x11, 0xEC, 0, 1, 7];
+byte[] retry = [.. greeting];
+Convert.FromHexString(retryRandom).CopyTo(retry, 2);
+var trace = Message("ServerHello", 2, retry) + Message("ServerHello", 2, greeting) +
+    Message("CertificateVerify", 15, [8, 4, 0, 1, 2]);
+Require(AssessmentTls.ReadNegotiated(trace) == negotiated, "ServerHello, retry handling, or CertificateVerify decoding changed.");
+Require(AssessmentTls.ReadNegotiated(Message("ServerHello", 2, retry)).Group is null, "HelloRetryRequest is not a negotiated group.");
+Require(AssessmentTls.ReadNegotiated(Message("ServerHello", 2, greeting) +
+    Message("CertificateVerify", 15, [8, 4, 0, 2, 2])).Signature is null, "Invalid CertificateVerify must be rejected.");
+byte[] legacyHello = [3, 3, .. new byte[32], 0, 0xC0, 0x2F, 0];
+var legacy = AssessmentTls.ReadNegotiated(Message("ServerHello", 2, legacyHello) +
+    Message("ServerKeyExchange", 12, [3, 0, 0x1D, 1, 7, 8, 4, 0, 1, 2]));
+Require(legacy == new NegotiatedTls("0x0303", "0xC02F", "0x001D", "0x0804"), "TLS 1.2 ECDHE evidence was not decoded.");
+
+var menuCalls = new List<string>();
+Require(await ReadinessCommand.MenuLoop(new StringReader("1\n8\n9\n4\n0\n"),
+    args => { menuCalls.Add(args[0]); return Task.FromResult(3); },
+    sanitized => menuCalls.Add(sanitized ? "sanitized" : "local")) == 0 &&
+    menuCalls.SequenceEqual(["doctor", "local", "sanitized", "report"]), "Menu must continue after each operation.");
 
 var root = Path.Combine(Path.GetTempPath(), "quantico-assessment-test-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(root);
@@ -107,6 +144,41 @@ try
     using var report = JsonDocument.Parse(File.ReadAllText(exportPath));
     Require(report.RootElement.GetArrayLength() > 0 && !report.RootElement[0].TryGetProperty("Detail", out _), "Private report fields leaked.");
     Require((await Invoke("report")).ExitCode == 0, "Latest assessment display failed.");
+    var published = Directory.GetFiles(Path.Combine(root, "public-reports"), "*.html").Single();
+    var firstRun = Directory.GetDirectories(Path.Combine(root, "local-evidence")).Single();
+    var localHtml = File.ReadAllText(Path.Combine(firstRun, "assessment.html"));
+    var publicHtml = File.ReadAllText(published);
+    Require(!File.Exists(Path.Combine(firstRun, "matrix.csv")), "Quick assessment wrote an empty matrix.");
+    Require(localHtml.Contains("StartedUtc") && !publicHtml.Contains("StartedUtc") && publicHtml.Contains("ReportId"),
+        "Dashboard timing and identifier privacy differ from the documented boundary.");
+    Require(publicHtml.Contains("Executive summary") && publicHtml.Contains("Cryptographic readiness") &&
+        publicHtml.Contains("data-filter") && publicHtml.Contains("aria-sort") && !publicHtml.Contains("<script src"),
+        "Offline dashboard sections or interactions are missing.");
+    var firstJson = File.ReadAllBytes(Path.Combine(firstRun, "assessment.json"));
+    Require((await Invoke("assess", "--quick", "--openssl", Path.Combine(root, "missing", "openssl.exe"))).ExitCode == 0 &&
+        Directory.GetDirectories(Path.Combine(root, "local-evidence")).Length == 2 &&
+        firstJson.SequenceEqual(File.ReadAllBytes(Path.Combine(firstRun, "assessment.json"))), "Repeated run changed previous evidence.");
+
+    var blocked = Path.Combine(root, "blocked");
+    Directory.CreateDirectory(blocked);
+    File.WriteAllText(Path.Combine(blocked, "public-reports"), "Synthetic output obstruction");
+    var failedExport = await LocalProcess.Run(dotnet, ["exec", "--runtimeconfig", config, app, "assess", "--quick",
+        "--openssl", Path.Combine(root, "missing", "openssl.exe"), "--data-dir", blocked], CancellationToken.None);
+    Require(failedExport.ExitCode == 4 &&
+        Directory.GetFiles(Path.Combine(blocked, "local-evidence"), "assessment.json", SearchOption.AllDirectories).Length == 1,
+        "Automatic export failure must return 4 and retain local evidence.");
+
+    var metadata = new Dictionary<string, string> { ["Test"] = "AssessmentMetadata", ["DurationMs"] = "2500" };
+    var findings = new Dictionary<string, string>
+    {
+        ["Test"] = "TlsHandshake", ["Status"] = "INCONCLUSIVE", ["Recovery"] = "Recovered",
+        ["Algorithm"] = "RSA", ["Level"] = "Interoperable", ["Group"] = "X25519MLKEM768",
+        ["NegotiatedGroup"] = "0x11EC", ["NativeError"] = "0x80090331", ["Detail"] = "<script>fixture()</script>"
+    };
+    var rendered = AssessmentDashboard.Render([metadata, findings], sanitized: false);
+    Require(rendered.Contains("X25519MLKEM768 (0x11EC)") && rendered.Contains("SEC_E_ALGORITHM_MISMATCH") &&
+        rendered.Contains("Recovered") && rendered.Contains("&lt;script&gt;fixture()&lt;/script&gt;") &&
+        !rendered.Contains("<script>fixture()"), "Dashboard lost structured wire evidence or accepted executable markup.");
 
     var cancellationTime = System.Diagnostics.Stopwatch.StartNew();
     using var cancel = new CancellationTokenSource(TimeSpan.FromMilliseconds(400));

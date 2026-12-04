@@ -6,6 +6,12 @@ using System.Runtime.InteropServices;
 using System.Security.Authentication;
 using System.Security.Cryptography.X509Certificates;
 
+if (args is ["--version"])
+{
+    Console.WriteLine(AssessmentReports.BuildLabel);
+    return 0;
+}
+
 if (args.Length == 0)
     return await ReadinessCommand.Menu();
 

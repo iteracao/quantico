@@ -6,7 +6,9 @@ using System.Security.Authentication;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.RegularExpressions;
 
-internal sealed record ClientOffer(string Suites, string Groups, string Schemes, string CertificateSchemes);
+internal sealed record ClientOffer(string Suites, string Groups, string Schemes, string CertificateSchemes, string Protocols);
+internal sealed record NegotiatedTls(string? Protocol, string? Suite, string? Group, string? Signature);
+internal sealed record ServerResult(bool Success, Exception? Error = null, string? Protocol = null, string? Suite = null);
 
 internal static class AssessmentTls
 {
@@ -15,16 +17,26 @@ internal static class AssessmentTls
 
     internal static async Task<Finding> Test(string openSsl, X509Certificate2 certificate, string algorithm,
         string origin, string group, string suite, string scheme, CancellationToken token, bool tls12 = false)
+        => await Run(openSsl, (listener, cancellation) => Accept(listener, certificate,
+            tls12 ? SslProtocols.Tls12 : SslProtocols.Tls13, cancellation),
+            algorithm, origin, "Schannel", group, suite, scheme, token, tls12);
+
+    internal static async Task<Finding> Run(string openSsl,
+        Func<TcpListener, CancellationToken, Task<ServerResult>> serve, string algorithm, string origin,
+        string serverName, string group, string suite, string scheme, CancellationToken token, bool tls12 = false)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(TimeSpan.FromSeconds(15));
         var listener = CreateListener();
-        Task<(bool Success, Exception? Error)>? server = null;
+        Task<ServerResult>? server = null;
+        string protocol = tls12 ? "TLS 1.2" : "TLS 1.3";
+        if (tls12)
+            suite = "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256";
         try
         {
             listener.Start();
             int port = ((IPEndPoint)listener.LocalEndpoint).Port;
-            server = Accept(listener, certificate, tls12 ? SslProtocols.Tls12 : SslProtocols.Tls13, deadline.Token);
+            server = serve(listener, deadline.Token);
             string[] mode = tls12 ? ["-tls1_2", "-cipher", "ECDHE-RSA-AES128-GCM-SHA256"] :
                 ["-tls1_3", "-ciphersuites", suite];
             var peer = await LocalProcess.Run(openSsl,
@@ -33,36 +45,46 @@ internal static class AssessmentTls
                 deadline.Token, timeoutSeconds: 12);
             if (peer.ExitCode == ProcessOutput.Unavailable || !peer.Output.Contains("ClientHello", StringComparison.Ordinal))
                 deadline.Cancel();
-            var (success, error) = await server;
+
+            var serverResult = await server;
             var offer = ReadOpenSslOffer(peer.Output);
-            string? signature = Regex.Match(peer.Error, @"(?m)^Signature type:\s*([a-zA-Z0-9_]+)").Groups[1].Value;
-            if (signature.Length == 0)
-                signature = null;
-            bool clientSucceeded = peer.Error.Contains("CONNECTION ESTABLISHED", StringComparison.Ordinal) &&
-                peer.Error.Contains($"Ciphersuite: {(tls12 ? "ECDHE-RSA-AES128-GCM-SHA256" : suite)}", StringComparison.Ordinal) &&
-                (tls12 || signature == scheme);
-            var status = success && clientSucceeded ? Verdict.PASS :
-                error is not null ? AssessmentRules.ForException(error) : Verdict.INCONCLUSIVE;
-            string protocol = tls12 ? "TLS 1.2" : "TLS 1.3";
-            string detail = status == Verdict.PASS ? $"{protocol} established. OpenSSL signature: {signature ?? "not reported"}."
-                : status == Verdict.INCOMPATIBLE ? "Schannel rejected the offered algorithm combination. Compare the RSA control and ClientHello."
-                : success ? $"Schannel authenticated, but OpenSSL did not confirm the requested negotiation (exit {peer.ExitCode})."
-                : "TLS failed before both peers confirmed negotiation. Inspect native status and credential results.";
-            if (peer.Error.Contains("Verification error:", StringComparison.Ordinal))
+            var observed = ReadNegotiated(peer.Output);
+            bool peerConfirmed = peer.Error.Contains("CONNECTION ESTABLISHED", StringComparison.Ordinal) ||
+                peer.Output.Contains("CONNECTION ESTABLISHED", StringComparison.Ordinal);
+            bool bothFinished = ContainsFinished(peer.Output, "<<<") && ContainsFinished(peer.Output, ">>>");
+            bool established = peerConfirmed || bothFinished;
+            var status = ClassifyNegotiation(serverResult, established, offer, observed, protocol, suite, group, scheme);
+            string detail = status switch
+            {
+                Verdict.PASS => "Both peers completed the handshake. Wire negotiation matches all requested parameters.",
+                Verdict.INCOMPATIBLE when !serverResult.Success =>
+                    "The server rejected the offered combination. Compare the matched control before attributing the result.",
+                Verdict.INCOMPATIBLE => "Completed negotiation differs from the requested parameters.",
+                _ => "The peers did not provide complete, consistent handshake evidence."
+            };
+            bool trustWarning = peer.Error.Contains("Verification error:", StringComparison.Ordinal) ||
+                peer.Error.Contains("verify error:", StringComparison.Ordinal);
+            if (trustWarning)
                 detail += " OpenSSL reported a chain trust warning for the laboratory certificate.";
             if (peer.Error.Contains("alert number 70", StringComparison.Ordinal) ||
                 peer.Error.Contains("alert protocol version", StringComparison.Ordinal))
                 detail += " The client received a protocol_version alert.";
 
-            return new(tls12 ? "TlsProtocol" : "TlsHandshake", status, detail, algorithm, "Interoperable", origin, group, tls12 ? null : suite,
-                error is null ? null : AssessmentRules.ErrorCode(error), ClientHelloCipherSuites: offer?.Suites,
-                SupportedGroups: offer?.Groups, SignatureAlgorithms: offer?.Schemes,
-                SignatureAlgorithmsCert: offer?.CertificateSchemes, PeerSignature: tls12 ? null : signature, Protocol: protocol);
+            return Result(status, detail) with
+            {
+                NativeError = serverResult.Error is null ? null : AssessmentRules.ErrorCode(serverResult.Error),
+                ClientHelloCipherSuites = offer?.Suites, SupportedGroups = offer?.Groups, SignatureAlgorithms = offer?.Schemes,
+                SignatureAlgorithmsCert = offer?.CertificateSchemes, AdvertisedProtocols = offer?.Protocols,
+                NegotiatedProtocol = observed.Protocol, NegotiatedCipherSuite = observed.Suite,
+                NegotiatedGroup = observed.Group, NegotiatedSignature = observed.Signature,
+                TrustResult = trustWarning ? "Warning" : "Unverified",
+                ServerProtocol = serverResult.Protocol, ServerCipherSuite = serverResult.Suite,
+                HandshakeConfirmation = peerConfirmed ? "OpenSSL summary" : bothFinished ? "Both Finished messages" : "Missing"
+            };
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested)
         {
-            return new(tls12 ? "TlsProtocol" : "TlsHandshake", Verdict.INCONCLUSIVE, "TLS deadline elapsed.", algorithm, "Interoperable", origin, group,
-                tls12 ? null : suite, Protocol: tls12 ? "TLS 1.2" : "TLS 1.3");
+            return Result(Verdict.INCONCLUSIVE, "TLS deadline elapsed.");
         }
         finally
         {
@@ -71,6 +93,33 @@ internal static class AssessmentTls
             if (server is not null)
                 await server;
         }
+
+        Finding Result(Verdict status, string message) => new(tls12 ? "TlsProtocol" : "TlsHandshake", status,
+            message, algorithm, "Interoperable", origin, group, suite, Protocol: protocol,
+            RequestedSignature: scheme, Provider: serverName == "Schannel" ? "Windows CNG" : "OpenSSL",
+            TlsClient: "OpenSSL", TlsServer: serverName, TrustContext: "OpenSSL default");
+    }
+
+    internal static Verdict ClassifyNegotiation(ServerResult server, bool established, ClientOffer? offer,
+        NegotiatedTls actual, string protocol, string suite, string group, string signature)
+    {
+        if (!server.Success)
+            return server.Error is null || offer is null ? Verdict.INCONCLUSIVE : AssessmentRules.ForException(server.Error);
+        if (!established || offer is null || actual.Protocol is null || actual.Suite is null ||
+            actual.Group is null || actual.Signature is null)
+            return Verdict.INCONCLUSIVE;
+        if (server.Protocol != actual.Protocol || server.Suite != actual.Suite)
+            return Verdict.INCONCLUSIVE;
+
+        static bool Contains(string list, string id) => list.Split(',').Contains(id, StringComparer.Ordinal);
+        if (!Contains(offer.Protocols, actual.Protocol) || !Contains(offer.Suites, actual.Suite) ||
+            !Contains(offer.Groups, actual.Group) || !Contains(offer.Schemes, actual.Signature))
+            return Verdict.INCONCLUSIVE;
+
+        return TlsWire.Protocols.GetValueOrDefault(actual.Protocol) == protocol &&
+            TlsWire.Ciphers.GetValueOrDefault(actual.Suite) == suite &&
+            TlsWire.Groups.GetValueOrDefault(actual.Group) == group &&
+            TlsWire.Signatures.GetValueOrDefault(actual.Signature) == signature ? Verdict.PASS : Verdict.INCOMPATIBLE;
     }
 
     internal static async Task<ClientOffer?> CaptureSchannelOffer(CancellationToken token)
@@ -125,7 +174,7 @@ internal static class AssessmentTls
 
     private static TcpListener CreateListener() => new(IPAddress.Loopback, 0) { ExclusiveAddressUse = true };
 
-    private static async Task<(bool, Exception?)> Accept(TcpListener listener, X509Certificate2 certificate,
+    private static async Task<ServerResult> Accept(TcpListener listener, X509Certificate2 certificate,
         SslProtocols protocol, CancellationToken token)
     {
         try
@@ -136,33 +185,119 @@ internal static class AssessmentTls
             {
                 ServerCertificate = certificate, EnabledSslProtocols = protocol, AllowTlsResume = false
             }, token);
+            var negotiated = new ServerResult(true, Protocol: ssl.SslProtocol == SslProtocols.Tls13 ? "0x0304" : "0x0303",
+                Suite: $"0x{(ushort)ssl.NegotiatedCipherSuite:X4}");
             try { await ssl.ShutdownAsync().WaitAsync(token); }
             catch (Exception error) when (error is IOException or OperationCanceledException or InvalidOperationException)
             {
                 // A close-notify failure does not invalidate completed authentication.
             }
-            return (true, null);
+            return negotiated;
         }
         catch (Exception error) when (error is AuthenticationException or IOException or SocketException
             or OperationCanceledException or InvalidOperationException or System.Security.Cryptography.CryptographicException)
         {
-            return (false, error);
+            return new(false, error);
         }
+    }
+
+    private static byte[][] Messages(string trace, string direction, string name)
+    {
+        var lines = trace.Split('\n');
+        var result = new List<byte[]>();
+        for (int first = 0; first < lines.Length; first++)
+        {
+            if (!lines[first].StartsWith(direction, StringComparison.Ordinal) ||
+                !lines[first].TrimEnd().EndsWith(", " + name, StringComparison.Ordinal))
+                continue;
+            var hex = new System.Text.StringBuilder();
+            for (int i = first + 1; i < lines.Length && Regex.IsMatch(lines[i], @"^\s+(?:[a-fA-F0-9]{2}\s*)+$"); i++)
+                foreach (var character in lines[i])
+                    if (!char.IsWhiteSpace(character))
+                        hex.Append(character);
+            if (hex.Length > 0)
+                result.Add(Convert.FromHexString(hex.ToString()));
+        }
+        return result.ToArray();
     }
 
     private static ClientOffer? ReadOpenSslOffer(string trace)
     {
-        var lines = trace.Split('\n');
-        int first = Array.FindIndex(lines, line => line.StartsWith(">>>", StringComparison.Ordinal) &&
-            line.Contains("ClientHello", StringComparison.Ordinal));
-        if (first < 0)
-            return null;
-        var hex = new System.Text.StringBuilder();
-        for (int i = first + 1; i < lines.Length && Regex.IsMatch(lines[i], @"^\s+(?:[a-fA-F0-9]{2}\s*)+$"); i++)
-            foreach (var character in lines[i])
-                if (!char.IsWhiteSpace(character))
-                    hex.Append(character);
-        return DecodeHello(Convert.FromHexString(hex.ToString()));
+        var hello = Messages(trace, ">>>", "ClientHello").LastOrDefault();
+        return hello is null ? null : DecodeHello(hello);
+    }
+
+    private static bool ContainsFinished(string trace, string direction) =>
+        Messages(trace, direction, "Finished").Any(message => MessageBody(message, 20, out var body) && body.Length > 0);
+
+    internal static NegotiatedTls ReadNegotiated(string trace)
+    {
+        const string RetryRandom = "CF21AD74E59A6111BE1D8C021E65B891C2A211167ABB8C5E079E09E2C8A8339C";
+        string? protocol = null, suite = null, group = null, signature = null;
+        foreach (var bytes in Messages(trace, "<<<", "ServerHello").Reverse())
+        {
+            if (!MessageBody(bytes, 2, out var hello) || hello.Length < 38 ||
+                Convert.ToHexString(hello.Slice(2, 32)) == RetryRandom)
+                continue;
+
+            int offset = 35 + hello[34];
+            if (offset + 3 > hello.Length)
+                continue;
+            protocol = WireIds(hello[..2]);
+            suite = WireIds(hello.Slice(offset, 2));
+            offset += 3;
+            if (offset < hello.Length)
+            {
+                if (!TakeVector(hello, ref offset, out var extensions) || offset != hello.Length)
+                    return new(null, null, null, null);
+                for (int index = 0; index < extensions.Length;)
+                {
+                    if (index + 2 > extensions.Length)
+                        return new(null, null, null, null);
+                    int id = BinaryPrimitives.ReadUInt16BigEndian(extensions[index..]);
+                    index += 2;
+                    if (!TakeVector(extensions, ref index, out var extension))
+                        return new(null, null, null, null);
+                    if (id == 43 && extension.Length == 2)
+                        protocol = WireIds(extension);
+                    if (id == 51 && extension.Length >= 4 &&
+                        BinaryPrimitives.ReadUInt16BigEndian(extension[2..]) == extension.Length - 4)
+                        group = WireIds(extension[..2]);
+                }
+            }
+            break;
+        }
+
+        if (protocol == "0x0304")
+        {
+            var verify = Messages(trace, "<<<", "CertificateVerify").LastOrDefault();
+            if (verify is not null && MessageBody(verify, 15, out var body) && body.Length > 4 &&
+                BinaryPrimitives.ReadUInt16BigEndian(body[2..]) == body.Length - 4)
+                signature = WireIds(body[..2]);
+        }
+        else if (protocol == "0x0303")
+        {
+            var exchange = Messages(trace, "<<<", "ServerKeyExchange").LastOrDefault();
+            if (exchange is not null && MessageBody(exchange, 12, out var body) && body.Length >= 8 && body[0] == 3)
+            {
+                int offset = 4 + body[3];
+                if (offset + 4 < body.Length && BinaryPrimitives.ReadUInt16BigEndian(body[(offset + 2)..]) == body.Length - offset - 4)
+                {
+                    group = WireIds(body.Slice(1, 2));
+                    signature = WireIds(body.Slice(offset, 2));
+                }
+            }
+        }
+        return new(protocol, suite, group, signature);
+    }
+
+    private static bool MessageBody(ReadOnlySpan<byte> message, byte type, out ReadOnlySpan<byte> body)
+    {
+        body = default;
+        if (message.Length < 4 || message[0] != type || ((message[1] << 16) | (message[2] << 8) | message[3]) != message.Length - 4)
+            return false;
+        body = message[4..];
+        return true;
     }
 
     internal static ClientOffer? DecodeHello(ReadOnlySpan<byte> hello)
@@ -179,15 +314,22 @@ internal static class AssessmentTls
         offset += 1 + hello[offset];
         if (!TakeVector(hello, ref offset, out var extensions) || offset != hello.Length)
             return null;
-        string groups = "", signatures = "", certSignatures = "absent";
+        string groups = "", signatures = "", certSignatures = "absent", protocols = WireIds(hello.Slice(4, 2));
+        var seen = new HashSet<int>();
         for (int index = 0; index < extensions.Length;)
         {
             if (index + 2 > extensions.Length)
                 return null;
             int id = BinaryPrimitives.ReadUInt16BigEndian(extensions[index..]);
             index += 2;
-            if (!TakeVector(extensions, ref index, out var extension))
+            if (!seen.Add(id) || !TakeVector(extensions, ref index, out var extension))
                 return null;
+            if (id == 43)
+            {
+                if (extension.Length < 3 || extension[0] != extension.Length - 1 || (extension[0] & 1) != 0)
+                    return null;
+                protocols = WireIds(extension[1..]);
+            }
             if (id is not (10 or 13 or 50))
                 continue;
             int position = 0;
@@ -200,7 +342,7 @@ internal static class AssessmentTls
                 case 50: certSignatures = WireIds(values); break;
             }
         }
-        return new(WireIds(suites), groups, signatures, certSignatures);
+        return new(WireIds(suites), groups, signatures, certSignatures, protocols);
     }
 
     private static bool TakeVector(ReadOnlySpan<byte> source, ref int index, out ReadOnlySpan<byte> vector)

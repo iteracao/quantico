@@ -19,6 +19,7 @@ Evidence is specific to the OS build, process identity, configuration, and peer.
 On Windows x64, build the local framework-dependent distribution with `Build-Distribution.ps1`, extract it, and run `Quantico.exe` to open the menu. Install the [.NET 10 x64 runtime](https://dotnet.microsoft.com/download/dotnet/10.0) if it is missing. To run from source, build with the .NET 10 SDK and use `dotnet .\bin\Release\net10.0\QuantumDiagnostics.dll` in place of `Quantico.exe`.
 
 ~~~powershell
+.\Quantico.exe --version
 .\Quantico.exe doctor
 .\Quantico.exe setup --yes
 .\Quantico.exe assess --quick
@@ -38,7 +39,7 @@ On Windows x64, build the local framework-dependent distribution with `Build-Dis
 | `export` | Creates a sanitized JSON file locally. Pass `--output FILE` to choose another supported format. |
 | `cleanup` | Recovers abandoned, tool-owned CNG keys recorded in the workspace. Keeps assessment evidence. |
 
-The default workspace is under the current user's local application data as `QUANTICO`. Pass `--data-dir DIRECTORY` to use another writable folder. Use the same identity and workspace for cleanup. Commands can run unattended. In a redirected session, no arguments prints help. `setup --yes` supplies explicit workspace consent.
+The default workspace is under the current user's local application data as `QUANTICO`. Pass `--data-dir DIRECTORY` to use another writable folder. Use the same identity and workspace for cleanup. The interactive menu returns after each operation and opens the latest local or sanitized HTML dashboard. Commands can run unattended. In a redirected session, no arguments prints help. `setup --yes` supplies explicit workspace consent.
 
 ### Prerequisites and recovery
 
@@ -50,7 +51,7 @@ When explicitly needed, `assess --full --machine-keys --yes` authorizes temporar
 
 ### Results and exit codes
 
-The run writes local `assessment.html`, `assessment.json`, and `matrix.csv` under `local-evidence`. A separate sanitized HTML copy is saved under `public-reports` when the privacy checks pass. Neither copy is uploaded. Example findings include `RSA / Interoperable / PASS` and `ML-DSA-65 / Interoperable / INCOMPATIBLE / 0x80090331`.
+The run writes an offline HTML dashboard and structured JSON under `local-evidence`. It writes a CSV only when TLS findings exist. A separate sanitized HTML dashboard is saved under `public-reports` when privacy checks pass. The dashboards include run metadata, the five readiness levels, sortable and filterable tables, and expandable evidence. The local dashboard retains exact UTC timing and detailed diagnostics. The shareable dashboard uses a fresh report identifier and duration rounded down to seconds. Both stay on the selected filesystem until the user shares them.
 
 | Status | Meaning |
 | --- | --- |
@@ -64,7 +65,7 @@ The run writes local `assessment.html`, `assessment.json`, and `matrix.csv` unde
 | `SKIPPED` | The mode or a failed earlier stage omitted this test. |
 | `INCONCLUSIVE` | The observation, timeout, or transport result was insufficient. |
 
-Exit codes are `0` for successful execution without adverse findings, `1` for adverse findings or a blocked export, `2` for argument or authorization errors, `3` for an unmet mandatory prerequisite or unavailable workspace, and `130` for cancellation. Since the primary goal is a measured assessment, exit 1 can accompany a complete report.
+Exit codes are `0` for successful execution without adverse findings, `1` for adverse findings or a blocked export, `2` for argument or authorization errors, `3` for an unmet mandatory prerequisite or unavailable workspace, `4` when an automatic sanitized export failed after local evidence was saved, and `130` for cancellation. During full probes cancellation preserves completed findings and cleanup results when the workspace remains writable. Since the primary goal is a measured assessment, exit 1 can accompany a complete report.
 
 ### Package and test locally
 
@@ -75,6 +76,7 @@ dotnet build -c Release -warnaserror
 dotnet run --project tests/AssessmentTests -c Release -p:TreatWarningsAsErrors=true
 pwsh -NoProfile -File ./tests/Test-Privacy.ps1
 pwsh -NoProfile -File ./tests/Test-Publication.ps1
+pwsh -NoProfile -File ./tests/Test-Publication-Fixtures.ps1
 ~~~
 
 The framework-dependent ZIP is smaller and uses the installed .NET 10 x64 runtime. The optional self-contained ZIP includes the runtime and requires NuGet access to restore the runtime packs during packaging. Both still depend on Windows Schannel and external OpenSSL for full interoperability. Builds remain local under `dist`. Set `DOTNET_GENERATE_ASPNET_CERTIFICATE=false` before first-time manual SDK builds to suppress unrelated SDK development certificate creation. The packaging script and CI set it automatically.
@@ -88,7 +90,13 @@ The framework-dependent ZIP is smaller and uses the installed .NET 10 x64 runtim
 - Runs a repeatable TLS 1.3-only listener on `127.0.0.1:9443` through `SslStream`, with timestamped native and managed error reporting.
 - Includes a two-certificate ML-DSA handshake script and a 24-case OpenSSL interoperability matrix with ClientHello decoding and Schannel event correlation.
 
-Assessment is verified on Windows 11 26H2 build 26300.10075 with OpenSSL 3.5.3. The 24-case regression matrix remains intact and full mode adds targeted certificate profiles for 38 TLS 1.3 cases, plus a TLS 1.2 control. SLH-DSA and composite ML-DSA currently have provider discovery and representative signing probes. The standard current-user path was validated. The optional elevated machine-key path has not been integration-tested. Schannel event correlation is best effort. Exhaustive variants, CA-issued trust controls, and other TLS stacks remain on the roadmap. See the [ML-DSA-65 investigation](docs/Schannel-MLDSA.md) for measured results and the [draft Microsoft issue](Microsoft-Schannel-MLDSA-Issue.md) for a reproduction.
+Assessment is verified on Windows 11 26H2 build 26300.10075 with OpenSSL 3.5.3. The standalone 24-case regression matrix remains intact. Full mode includes 50 Schannel TLS 1.3 profiles, including both ECDSA certificate origins across four groups and two suites, plus a TLS 1.2 control. It also runs up to 24 OpenSSL-client-to-OpenSSL-server controls using RSA, ECDSA, and ML-DSA-65. Independent controls require matching OpenSSL 3 runtime DLLs next to the executable. If the DLLs are unavailable or incompatible, their status is reported separately. SLH-DSA and composite ML-DSA currently have provider discovery and representative signing probes. The standard current-user path was validated. The optional elevated machine-key path has not been integration-tested. Schannel event correlation is best effort. Exhaustive variants, CA-issued trust controls, and other TLS stacks remain on the roadmap. See the [ML-DSA-65 investigation](docs/Schannel-MLDSA.md) for measured results and the [draft Microsoft issue](Microsoft-Schannel-MLDSA-Issue.md) for a reproduction.
+
+### Interpreting TLS evidence
+
+Compare the requested tuple, the final captured ClientHello offer, and wire selection. TLS 1.3 values come from the final ServerHello and server CertificateVerify. The TLS 1.2 control uses the ServerHello and signed ECDHE ServerKeyExchange. A PASS requires handshake completion, agreement between the wire and server-reported protocol and cipher, and a requested group and signature scheme confirmed in the transcript. Missing or conflicting evidence is INCONCLUSIVE. An explicit native negotiation rejection can still be classified when a ClientHello was captured. A successful OpenSSL control narrows the comparison to the tested stacks and certificate contexts. It does not establish a vendor defect. [TLS 1.3 specification](https://www.rfc-editor.org/rfc/rfc9846.html) · [IANA TLS parameters](https://www.iana.org/assignments/tls-parameters/tls-parameters.xhtml)
+
+Windows custom-anchor laboratory trust, offline Windows system trust, and OpenSSL's default trust warnings are separate observations. The probes do not install roots. CA-issued trust controls remain on the roadmap.
 
 ## Build and run
 

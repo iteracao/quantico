@@ -106,7 +106,8 @@ internal sealed class ReadinessEngine(Prerequisites checks, string manifest, boo
                     : "Default Schannel TLS 1.3 client advertisement, separate from server eligibility.",
                 Level: "Enabled", Origin: "Windows", ClientHelloCipherSuites: offer?.Suites,
                 SupportedGroups: offer?.Groups, SignatureAlgorithms: offer?.Schemes,
-                SignatureAlgorithmsCert: offer?.CertificateSchemes));
+                SignatureAlgorithmsCert: offer?.CertificateSchemes, AdvertisedProtocols: offer?.Protocols,
+                TlsClient: "Schannel"));
         }
 
         if (!allowLabKeys)
@@ -117,15 +118,17 @@ internal sealed class ReadinessEngine(Prerequisites checks, string manifest, boo
             return;
         }
 
+        int profile = 0;
         foreach (var origin in new[] { "Windows", "OpenSSL" })
             foreach (var algorithm in Algorithms)
             {
                 token.ThrowIfCancellationRequested();
-                Console.WriteLine($"Testing {origin} {algorithm}...");
+                Console.WriteLine($"Certificate profile {++profile}/{2 * Algorithms.Length} | {origin} {algorithm}");
                 await RunCertificate(origin, algorithm, token);
             }
 
         await CorrelateEvents(token);
+        await RunPositiveControls(token);
     }
 
     private async Task RunCertificate(string origin, string algorithm, CancellationToken token)
@@ -143,7 +146,9 @@ internal sealed class ReadinessEngine(Prerequisites checks, string manifest, boo
         LabKeyLease? lease = null;
         try
         {
+            int fallbackIndex = Findings.Count;
             using var ephemeral = !openSsl && !machineKeys ? TryEphemeral(algorithm) : null;
+            bool attemptedFallback = ephemeral is null && Findings.Count > fallbackIndex;
             if (ephemeral is null)
                 lease = new LabKeyLease(manifest, machineKeys);
             if (openSsl)
@@ -165,11 +170,14 @@ internal sealed class ReadinessEngine(Prerequisites checks, string manifest, boo
                 algorithm, "Operational", origin, Oid: certificate.PublicKey.Oid.Value));
 
             Operation("Signature", algorithm, origin, () => CheckSignature(certificate, algorithm));
-            Operation("CertificateTrust", algorithm, origin, () => VerifyLabChain(certificate));
+            CheckTrust(certificate, algorithm, origin, laboratory: true);
+            CheckTrust(certificate, algorithm, origin, laboratory: false);
             int privateKey = NativeDiagnostics.AcquirePrivateKey(certificate);
             int credential = NativeDiagnostics.AcquireServerCredential(certificate);
             AddNative("PrivateKey", privateKey, algorithm, origin);
             AddNative("SchannelCredential", credential, algorithm, origin);
+            if (attemptedFallback && privateKey == 0 && credential == 0)
+                Findings[fallbackIndex] = Findings[fallbackIndex] with { Recovery = "Recovered" };
 
             if (!openSsl && algorithm == "RSA" && checks.Loopback && checks.OpenSsl.Compatible && credential == 0)
                 Findings.Add(await AssessmentTls.Test(checks.OpenSsl.Path!, certificate, algorithm, origin,
@@ -181,7 +189,7 @@ internal sealed class ReadinessEngine(Prerequisites checks, string manifest, boo
                 "ECDSA" => "ecdsa_secp256r1_sha256",
                 _ => "mldsa" + algorithm[7..]
             };
-            bool baseline = origin == "Windows" && algorithm == "RSA" || algorithm == "ML-DSA-65";
+            bool baseline = origin == "Windows" && algorithm == "RSA" || algorithm is "ML-DSA-65" or "ECDSA";
             var groups = baseline ? AssessmentTls.Groups : ["X25519", "X25519MLKEM768"];
             var suites = baseline ? AssessmentTls.Suites : ["TLS_AES_256_GCM_SHA384"];
             foreach (var group in groups)
@@ -192,7 +200,8 @@ internal sealed class ReadinessEngine(Prerequisites checks, string manifest, boo
                     {
                         Findings.Add(new("TlsHandshake", Verdict.PREREQUISITE_MISSING,
                             "TLS requires a usable key and credential, IPv4 loopback, and a compatible OpenSSL peer.",
-                            algorithm, "Interoperable", origin, group, suite));
+                            algorithm, "Interoperable", origin, group, suite, Protocol: "TLS 1.3", RequestedSignature: scheme,
+                            Provider: "Windows CNG", TlsClient: "OpenSSL", TlsServer: "Schannel"));
                         continue;
                     }
                     if (!Advertised(checks.OpenSsl.Groups, group) || !Advertised(checks.OpenSsl.Schemes, scheme) ||
@@ -200,7 +209,8 @@ internal sealed class ReadinessEngine(Prerequisites checks, string manifest, boo
                     {
                         Findings.Add(new("TlsHandshake", Verdict.NOT_SUPPORTED,
                             "The selected OpenSSL provider does not list the requested group, scheme, or cipher suite.",
-                            algorithm, "Interoperable", origin, group, suite));
+                            algorithm, "Interoperable", origin, group, suite, Protocol: "TLS 1.3", RequestedSignature: scheme,
+                            Provider: "Windows CNG", TlsClient: "OpenSSL", TlsServer: "Schannel"));
                         continue;
                     }
 
@@ -209,6 +219,7 @@ internal sealed class ReadinessEngine(Prerequisites checks, string manifest, boo
                     if (result.Status == Verdict.INCONCLUSIVE && result.NativeError is "0x00002745" or "0x00002746")
                     {
                         var retry = await AssessmentTls.Test(checks.OpenSsl.Path!, certificate, algorithm, origin, group, suite, scheme, token);
+                        Findings.Add(result with { Test = "TlsRetry", Recovery = retry.Status == Verdict.PASS ? "Recovered" : "Unresolved" });
                         result = retry with { Detail = "Retried after a connection reset. " + retry.Detail };
                     }
                     tlsWindows.Add((Findings.Count, started, DateTimeOffset.UtcNow));
@@ -230,14 +241,20 @@ internal sealed class ReadinessEngine(Prerequisites checks, string manifest, boo
         {
             if (lease is not null)
             {
-                try { lease.Dispose(); }
+                try
+                {
+                    lease.Dispose();
+                    Findings.Add(new("Cleanup", Verdict.PASS, "Removed the owned CNG key and its lease.", algorithm, Origin: origin, Provider: "Windows CNG"));
+                }
                 catch (Exception error) when (error is IOException or CryptographicException or UnauthorizedAccessException)
                 {
                     Findings.Add(new("Cleanup", AssessmentRules.ForException(error),
                         "A key lease remains. Run cleanup under the assessment account, elevated for machine keys.",
-                        algorithm, Origin: origin, NativeError: AssessmentRules.ErrorCode(error)));
+                        algorithm, Origin: origin, NativeError: AssessmentRules.ErrorCode(error), Provider: "Windows CNG", Recovery: "Unresolved"));
                 }
             }
+            else
+                Findings.Add(new("Cleanup", Verdict.PASS, "No persisted laboratory key was allocated.", algorithm, Origin: origin, Provider: "Windows CNG"));
         }
     }
 
@@ -259,14 +276,14 @@ internal sealed class ReadinessEngine(Prerequisites checks, string manifest, boo
                 var result => result
             }, usable ? "Schannel accepted the ephemeral laboratory credential."
                 : "Schannel did not acquire the ephemeral credential. Trying a lease-protected CNG key.",
-                algorithm, "Operational", "Windows", NativeError: AssessmentRules.Hex(status)));
+                algorithm, "Operational", "Windows", NativeError: AssessmentRules.Hex(status), Recovery: usable ? null : "Unresolved"));
             return usable ? certificate : null;
         }
         catch (Exception error) when (error is CryptographicException or NotSupportedException or ArgumentException)
         {
             Findings.Add(new("EphemeralCredential", Verdict.INCONCLUSIVE,
                 "The ephemeral certificate was not usable. Trying a lease-protected CNG key.",
-                algorithm, "Operational", "Windows", NativeError: AssessmentRules.ErrorCode(error)));
+                algorithm, "Operational", "Windows", NativeError: AssessmentRules.ErrorCode(error), Recovery: "Unresolved"));
             return null;
         }
         finally
@@ -283,7 +300,7 @@ internal sealed class ReadinessEngine(Prerequisites checks, string manifest, boo
     {
         Findings.Add(new(test, AssessmentRules.ForNative(status), status == 0 ? "Native operation succeeded."
             : "Native operation rejected the laboratory credential. Check key scope, token, and provider support.",
-            algorithm, "Operational", origin, NativeError: AssessmentRules.Hex(status)));
+            algorithm, "Operational", origin, NativeError: AssessmentRules.Hex(status), Provider: "Windows CNG"));
     }
 
     private void Operation(string test, string algorithm, string origin, Func<bool> execute)
@@ -334,15 +351,83 @@ internal sealed class ReadinessEngine(Prerequisites checks, string manifest, boo
         }
     }
 
-    private static bool VerifyLabChain(X509Certificate2 certificate)
+    private void CheckTrust(X509Certificate2 certificate, string algorithm, string origin, bool laboratory)
     {
         using var chain = new X509Chain();
-        chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
-        chain.ChainPolicy.CustomTrustStore.Add(certificate);
+        if (laboratory)
+        {
+            chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
+            chain.ChainPolicy.CustomTrustStore.Add(certificate);
+        }
         chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
         chain.ChainPolicy.DisableCertificateDownloads = true;
         chain.ChainPolicy.ApplicationPolicy.Add(new Oid("1.3.6.1.5.5.7.3.1"));
-        return chain.Build(certificate);
+        bool trusted = chain.Build(certificate);
+        string detail = trusted ? "The offline chain policy accepted the generated leaf."
+            : "Offline chain status: " + string.Join(", ", chain.ChainStatus.Select(status => status.Status));
+        Findings.Add(new("CertificateTrust", trusted ? Verdict.PASS : laboratory ? Verdict.FAIL : Verdict.INCONCLUSIVE,
+            detail, algorithm, "Operational", origin, Provider: "Windows CNG",
+            TrustContext: laboratory ? "Lab custom anchor" : "Windows system offline",
+            TrustResult: trusted ? "Trusted" : "Untrusted"));
+    }
+
+    private async Task RunPositiveControls(CancellationToken token)
+    {
+        if (!checks.Loopback || !checks.OpenSsl.Compatible)
+        {
+            Findings.Add(new("OpenSslControl", Verdict.PREREQUISITE_MISSING,
+                "This independent control requires IPv4 loopback and OpenSSL 3.5 or later.",
+                Origin: "OpenSSL", TlsClient: "OpenSSL", TlsServer: "OpenSSL"));
+            return;
+        }
+
+        string executable = checks.OpenSsl.Path!;
+        foreach (var (algorithm, scheme) in new[]
+        {
+            ("RSA", "rsa_pss_rsae_sha256"), ("ECDSA", "ecdsa_secp256r1_sha256"), ("ML-DSA-65", "mldsa65")
+        })
+        {
+            token.ThrowIfCancellationRequested();
+            Console.WriteLine($"Testing independent OpenSSL {algorithm} controls...");
+            bool initialized = false;
+            try
+            {
+                using var server = new OpenSslControl(executable, checks.OpenSsl.Version!);
+                initialized = true;
+                await server.LoadIdentity(executable, algorithm, token);
+                foreach (var group in AssessmentTls.Groups)
+                    foreach (var suite in AssessmentTls.Suites)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        if (!Advertised(checks.OpenSsl.Groups, group) || !Advertised(checks.OpenSsl.Schemes, scheme) ||
+                            !Advertised(checks.OpenSsl.Suites, suite))
+                        {
+                            Findings.Add(new("TlsHandshake", Verdict.NOT_SUPPORTED, "The OpenSSL client did not advertise this capability.",
+                                algorithm, "Interoperable", "OpenSSL", group, suite, Protocol: "TLS 1.3", RequestedSignature: scheme,
+                                Provider: "OpenSSL", TlsClient: "OpenSSL", TlsServer: "OpenSSL"));
+                            continue;
+                        }
+                        var result = await AssessmentTls.Run(executable, server.Serve, algorithm, "OpenSSL",
+                            "OpenSSL", group, suite, scheme, token);
+                        Findings.Add(result);
+                        Console.WriteLine($"  {group,-16} {suite,-24} {result.Status}");
+                    }
+            }
+            catch (Exception error) when (error is DllNotFoundException or EntryPointNotFoundException or CryptographicException)
+            {
+                var status = error is CryptographicException ? Verdict.INCONCLUSIVE : Verdict.PREREQUISITE_MISSING;
+                Findings.Add(new("OpenSslControl", status,
+                    "The independent OpenSSL server could not prepare its in-memory identity. Check matching runtime DLLs and provider support.",
+                    algorithm, "Interoperable", "OpenSSL", NativeError: AssessmentRules.ErrorCode(error),
+                    Provider: "OpenSSL", TlsClient: "OpenSSL", TlsServer: "OpenSSL"));
+            }
+            finally
+            {
+                if (initialized)
+                    Findings.Add(new("Cleanup", Verdict.PASS, "Released the in-memory OpenSSL server identity and context.",
+                        algorithm, Origin: "OpenSSL", Provider: "OpenSSL"));
+            }
+        }
     }
 
     private async Task CorrelateEvents(CancellationToken token)

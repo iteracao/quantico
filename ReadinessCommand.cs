@@ -1,6 +1,6 @@
 using System.Runtime.Versioning;
-using System.Text;
-using System.Text.Encodings.Web;
+using System.Diagnostics;
+using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -57,6 +57,7 @@ internal static class ReadinessCommand
 
     internal static void Help()
     {
+        Console.WriteLine(AssessmentReports.BuildLabel);
         Console.WriteLine("""
             QUANTICO | Post-Quantum Readiness Assessment
               quantico doctor [--openssl FILE]       Check prerequisites without creating keys
@@ -65,30 +66,66 @@ internal static class ReadinessCommand
               quantico report                        Display the latest assessment
               quantico export [--output FILE]        Create a sanitized local report
               quantico cleanup                       Recover tracked laboratory keys
-              quantico --help                        Show this help
+              quantico --help | --version            Show usage or build information
             Use --data-dir DIRECTORY to select a separate local workspace.
             Optional: assess --full --machine-keys --yes uses elevated temporary machine keys.
             Existing --list, --thumbprint and --native probes remain available.
             """);
     }
 
-    internal static async Task<int> Menu()
+    internal static Task<int> Menu()
     {
         if (Console.IsInputRedirected || Console.IsOutputRedirected)
         {
             Help();
-            return 0;
+            return Task.FromResult(0);
         }
 
-        Console.WriteLine("QUANTICO | 1 Doctor   2 Quick assessment   3 Full assessment   4 Latest report   5 Setup   6 Export   7 Cleanup   0 Exit");
-        Console.Write("Select an option: ");
-        string[] selection = Console.ReadLine() switch
+        return MenuLoop(Console.In, Run, sanitized =>
         {
-            "1" => ["doctor"], "2" => ["assess", "--quick"], "3" => ["assess", "--full"], "4" => ["report"],
-            "5" => ["setup"], "6" => ["export"], "7" => ["cleanup"], "0" or null => [],
-            _ => ["invalid"]
-        };
-        return selection.Length == 0 ? 0 : await Run(selection);
+            var options = ReadinessOptions.Parse(["report"]);
+            AssessmentReports.OpenLatest(options.DataDirectory, sanitized);
+        });
+    }
+
+    internal static async Task<int> MenuLoop(TextReader input, Func<string[], Task<int>> execute, Action<bool> open)
+    {
+        while (true)
+        {
+            Console.WriteLine();
+            Console.WriteLine(AssessmentReports.BuildLabel);
+            Console.WriteLine("""
+                  1  Check prerequisites
+                  2  Run a quick assessment
+                  3  Run a full assessment
+                  4  Show the latest assessment summary
+                  5  Set up a local workspace
+                  6  Export a sanitized report
+                  7  Recover abandoned laboratory keys
+                  8  Open the latest local HTML report
+                  9  Open the latest sanitized HTML report
+                  0  Exit
+                """);
+            Console.Write("Select an option: ");
+            string? choice = input.ReadLine()?.Trim();
+            if (choice is "0" or null)
+                return 0;
+            if (choice is "8" or "9")
+            {
+                open(choice == "9");
+                continue;
+            }
+
+            string[]? command = choice switch
+            {
+                "1" => ["doctor"], "2" => ["assess", "--quick"], "3" => ["assess", "--full"], "4" => ["report"],
+                "5" => ["setup"], "6" => ["export"], "7" => ["cleanup"], _ => null
+            };
+            if (command is null)
+                Console.WriteLine("Choose one of the listed numbers.");
+            else
+                await execute(command);
+        }
     }
 
     internal static async Task<int> Run(string[] args)
@@ -143,7 +180,10 @@ internal static class ReadinessCommand
             return retained == 0 ? 0 : 3;
         }
 
-        Console.WriteLine("Stage 1 | Checking system and dependencies");
+        var started = DateTimeOffset.UtcNow;
+        var timer = Stopwatch.StartNew();
+        Console.WriteLine(AssessmentReports.BuildLabel);
+        Console.WriteLine("Stage 1/3 | Checking system and dependencies");
         var checks = new Prerequisites();
         await checks.Inspect(options.OpenSsl, token);
         var storage = CheckStorage(options.DataDirectory);
@@ -181,25 +221,38 @@ internal static class ReadinessCommand
             checks.Findings.Add(new("KeyGeneration", Verdict.ACCESS_DENIED,
                 "Temporary machine keys require an elevated session. Rerun elevated or omit --machine-keys."));
 
-        Console.WriteLine("Stage 2 | " + (options.Quick ? "Read-only capability assessment" : "Laboratory cryptographic and TLS tests"));
+        Console.WriteLine("Stage 2/3 | " + (options.Quick ? "Read-only capability assessment" : "Laboratory cryptographic and TLS tests"));
+        bool interrupted = false;
         if (options.Quick)
             checks.Findings.Add(new("AssessmentMode", Verdict.SKIPPED, "Quick mode does not generate keys or negotiate laboratory handshakes."));
         else
-            await runner.RunFull(workspaceAvailable && keyScopeAvailable, token);
+        {
+            try { await runner.RunFull(workspaceAvailable && keyScopeAvailable, token); }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                interrupted = true;
+                checks.Findings.Add(new("AssessmentMode", Verdict.INCONCLUSIVE,
+                    "Assessment interrupted. The report contains completed findings and cleanup observations only."));
+            }
+        }
 
         if (!workspaceAvailable)
         {
             AssessmentReports.Summarize(checks.Findings);
             Console.Error.WriteLine("Reports require a writable local workspace. Use --data-dir.");
-            return 3;
+            return interrupted ? 130 : 3;
         }
 
-        Console.WriteLine("Stage 3 | Writing local and sanitized reports");
-        string directory = AssessmentReports.Write(options.DataDirectory, checks.Findings);
+        Console.WriteLine("Stage 3/3 | Writing local and sanitized reports");
+        var report = AssessmentReports.Write(options.DataDirectory, checks.Findings, started, timer.ElapsedMilliseconds);
         AssessmentReports.Summarize(checks.Findings);
-        Console.WriteLine($"Report directory: {directory}");
+        Console.WriteLine($"Report directory: {report.Directory}");
+        if (interrupted)
+            return 130;
+        if (!report.PublicCreated)
+            return 4;
         return !options.Quick && (!checks.OpenSsl.Compatible || !checks.Loopback || !keyScopeAvailable) ? 3 :
-            checks.Findings.Any(item => item.Status is Verdict.FAIL or Verdict.INCOMPATIBLE or Verdict.ACCESS_DENIED) ? 1 : 0;
+            checks.Findings.Any(item => item.Recovery != "Recovered" && item.Status is Verdict.FAIL or Verdict.INCOMPATIBLE or Verdict.ACCESS_DENIED) ? 1 : 0;
     }
 
     private static Finding CheckStorage(string path)
@@ -233,34 +286,90 @@ internal static class AssessmentReports
         Converters = { new JsonStringEnumConverter() }
     };
 
-    internal static string Write(string root, List<Finding> findings)
+    private static readonly string Informational = typeof(AssessmentReports).Assembly
+        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "1.1.0";
+    private static readonly string Version = Informational.Split('+')[0];
+    private static readonly string Build = BuildId();
+    internal static string BuildLabel => $"QUANTICO {Version} | build {Build}";
+
+    private static string BuildId()
     {
-        string path = Path.Combine(root, "local-evidence", "assessment-" +
-            DateTimeOffset.UtcNow.ToString("yyyyMMdd-HHmmssfff") + "-" + Guid.NewGuid().ToString("N")[..8]);
+        var parts = Informational.Split('+', 2);
+        return parts.Length == 2 && parts[1].Length >= 7 && parts[1].All(Uri.IsHexDigit)
+            ? parts[1][..Math.Min(12, parts[1].Length)] : "unavailable";
+    }
+
+    internal static (string Directory, bool PublicCreated) Write(string root, List<Finding> findings,
+        DateTimeOffset started, long durationMs)
+    {
+        string id = "assessment-" + DateTimeOffset.UtcNow.ToString("yyyyMMdd-HHmmssfff") + "-" +
+            Guid.NewGuid().ToString("N")[..8];
+        string path = Path.Combine(root, "local-evidence", id);
         Directory.CreateDirectory(path);
         string local = Path.Combine(path, "assessment.json");
-        string html = string.Concat(findings.Select(item =>
-            $"<tr><td>{Html(item.Test)}</td><td>{Html(item.Algorithm ?? "")}</td><td>{Html(item.Origin ?? "")}</td>" +
-            $"<td>{Html(item.Status.ToString())}</td><td>{Html(item.Detail)}</td></tr>"));
-        File.WriteAllText(Path.Combine(path, "assessment.html"),
-            "<!doctype html><meta charset=\"utf-8\"><title>QUANTICO assessment</title><h1>QUANTICO assessment</h1>" +
-            "<p>Local evidence. Use the export command for a shareable report.</p>" +
-            "<table><tr><th>Test</th><th>Algorithm</th><th>Origin</th><th>Status</th><th>Evidence</th></tr>" + html + "</table>");
-        string csv = "Origin,Algorithm,Group,CipherSuite,Status,NativeError,EventIds\n" +
-            string.Join('\n', findings.Where(item => item.Test == "TlsHandshake").Select(item =>
-                $"{item.Origin},{item.Algorithm},{item.Group},{item.CipherSuite},{item.Status},{item.NativeError},\"{item.EventIds}\"")) + "\n";
-        File.WriteAllText(Path.Combine(path, "matrix.csv"), csv);
+        var metadata = new Finding("AssessmentMetadata", Verdict.PASS, "Run timing covers prerequisite and assessment probes.",
+            AssessmentId: id, ApplicationVersion: Version, ApplicationBuild: Build, StartedUtc: started.ToString("O"),
+            CompletedUtc: DateTimeOffset.UtcNow.ToString("O"), DurationMs: durationMs.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Finding[] records = [metadata, .. findings];
+        var json = JsonSerializer.Serialize(records, Json);
+        var rows = JsonSerializer.Deserialize<Dictionary<string, string>[]>(json, Json)!;
+        File.WriteAllText(Path.Combine(path, "assessment.html"), AssessmentDashboard.Render(rows, sanitized: false));
+        var tls = rows.Where(row => row.GetValueOrDefault("Test") is "TlsHandshake" or "TlsProtocol").ToArray();
+        if (tls.Length > 0)
+            File.WriteAllText(Path.Combine(path, "matrix.csv"), RenderCsv(tls));
+        File.WriteAllText(local, json);
 
-        File.WriteAllText(local, JsonSerializer.Serialize(findings, Json));
+        try
+        {
+            string publicDirectory = Path.Combine(root, "public-reports");
+            Directory.CreateDirectory(publicDirectory);
+            string reportPath = Path.Combine(publicDirectory, id + "-public-report.html");
+            if (PrivacyReport.Run(local, reportPath) == 0)
+            {
+                Console.WriteLine($"Sanitized local copy: {reportPath}");
+                return (path, true);
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // The local assessment is already complete and remains available.
+        }
+        Console.Error.WriteLine("Local evidence was saved. The automatic shareable copy failed. Retry with export and a writable destination.");
+        return (path, false);
+    }
 
-        string publicDirectory = Path.Combine(root, "public-reports");
-        Directory.CreateDirectory(publicDirectory);
-        string reportPath = Path.Combine(publicDirectory, Path.GetFileName(path) + "-public-report.html");
-        if (PrivacyReport.Run(local, reportPath) != 0)
-            Console.Error.WriteLine("Local evidence was saved. The automatic shareable copy was blocked.");
-        else
-            Console.WriteLine($"Sanitized local copy: {reportPath}");
-        return path;
+    private static string RenderCsv(Dictionary<string, string>[] rows)
+    {
+        static string Quote(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
+        var fields = rows.SelectMany(row => row.Keys).Distinct(StringComparer.Ordinal).ToArray();
+        return string.Join(',', fields.Select(Quote)) + "\n" +
+            string.Join('\n', rows.Select(row => string.Join(',', fields.Select(field => Quote(row.GetValueOrDefault(field, "")))))) + "\n";
+    }
+
+    internal static void OpenLatest(string root, bool sanitized)
+    {
+        var assessment = Latest(root);
+        if (assessment is null)
+        {
+            Console.Error.WriteLine("No assessment found. Run an assessment first.");
+            return;
+        }
+        var directory = Path.GetDirectoryName(assessment)!;
+        var path = sanitized ? Path.Combine(root, "public-reports", Path.GetFileName(directory) + "-public-report.html")
+            : Path.Combine(directory, "assessment.html");
+        if (!File.Exists(path))
+        {
+            Console.Error.WriteLine("The selected HTML report is unavailable. Use export to regenerate a sanitized copy.");
+            return;
+        }
+        try
+        {
+            using var viewer = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        }
+        catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            Console.Error.WriteLine($"Open this report in a browser: {path}");
+        }
     }
 
     internal static int Display(string root)
@@ -305,20 +414,24 @@ internal static class AssessmentReports
     internal static void Summarize(List<Finding> results)
     {
         Console.WriteLine("Assessment summary");
-        Console.WriteLine("  " + string.Join(" | ", results.GroupBy(item => item.Status).OrderBy(group => group.Key)
+        var observations = results.Where(item => item.Test != "AssessmentMetadata").ToArray();
+        Console.WriteLine("  " + string.Join(" | ", observations.GroupBy(item => item.Status).OrderBy(group => group.Key)
             .Select(group => $"{group.Key} {group.Count()}")));
+        int recovered = observations.Count(item => item.Recovery == "Recovered");
+        if (recovered > 0)
+            Console.WriteLine($"  Recovered fallback observations: {recovered}.");
         var tests = results.Where(item => item.Test == "TlsHandshake").ToArray();
-        foreach (var profile in tests.GroupBy(item => (item.Algorithm, item.Origin)))
-            Console.WriteLine($"  {profile.Key.Algorithm} ({profile.Key.Origin}): {profile.Count(i => i.Status == Verdict.PASS)}/{profile.Count()} TLS cases passed.");
-        var rsa = tests.Where(item => item.Algorithm == "RSA" && item.Origin == "Windows").ToArray();
-        if (rsa.Any(item => item.Status == Verdict.PASS && item.Group == "X25519MLKEM768"))
+        foreach (var profile in tests.GroupBy(item => (item.Algorithm, item.Origin, Server: item.TlsServer ?? "Schannel")))
+            Console.WriteLine($"  {profile.Key.Algorithm} ({profile.Key.Origin} certificate / {profile.Key.Server}): {profile.Count(i => i.Status == Verdict.PASS)}/{profile.Count()} TLS cases passed.");
+        var rsa = tests.Where(item => item.Algorithm == "RSA" && item.Origin == "Windows" && item.TlsServer is null or "Schannel").ToArray();
+        if (rsa.Any(item => item.Status == Verdict.PASS && item.NegotiatedGroup == "0x11EC"))
             Console.WriteLine("  Hybrid TLS established with the RSA control.");
         if (rsa.Any(item => item.Status == Verdict.PASS) &&
-            tests.Any(item => item.Algorithm == "ML-DSA-65" && item.Status == Verdict.INCOMPATIBLE))
+            tests.Any(item => item.Algorithm == "ML-DSA-65" && item.TlsServer is null or "Schannel" && item.Status == Verdict.INCOMPATIBLE))
             Console.WriteLine("  ML-DSA-65 authentication was rejected during TLS negotiation despite a working RSA control. Review the matching credential and ClientHello evidence.");
         if (results.Any(item => item.Status == Verdict.PREREQUISITE_MISSING))
             Console.WriteLine("  See unmet prerequisites in the local report before rerunning affected tests.");
     }
 
-    private static string Html(string value) => HtmlEncoder.Default.Encode(value);
+
 }

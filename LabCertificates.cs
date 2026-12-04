@@ -257,31 +257,37 @@ internal static class LabCertificates
     internal static async Task<X509Certificate2> CreateOpenSsl(string executable, string algorithm, LabKeyLease lease,
         CancellationToken token)
     {
-        var keyArgs = algorithm switch
-        {
-            "RSA" => new[] { "-newkey", "rsa:2048" },
-            "ECDSA" => ["-newkey", "EC", "-pkeyopt", "ec_paramgen_curve:prime256v1"],
-            _ => ["-newkey", algorithm]
-        };
         // OpenSSL writes the laboratory key and public certificate to a private pipe.
         // No private PEM/PFX file, password, or command output is retained.
         using var pipe = new MemoryStream(1024 * 1024);
         try
         {
-            var result = await LocalProcess.RunSensitive(executable,
-                ["req", "-new", "-x509", .. keyArgs, "-noenc", "-batch",
-                 "-subj", $"/CN=localhost/OU={lease.Name}", "-days", "1",
-                 "-addext", "subjectAltName=DNS:localhost", "-addext", "basicConstraints=critical,CA:FALSE",
-                 "-addext", "keyUsage=critical,digitalSignature", "-addext", "extendedKeyUsage=serverAuth",
-                 "-keyout", "-", "-out", "-"], pipe, token);
-            if (result.ExitCode != 0)
-                throw new CryptographicException("OpenSSL laboratory certificate generation failed.");
+            await GenerateOpenSsl(executable, algorithm, lease.Name, pipe, token);
             return Import(pipe, lease, algorithm);
         }
         finally
         {
             CryptographicOperations.ZeroMemory(pipe.GetBuffer());
         }
+    }
+
+    internal static async Task GenerateOpenSsl(string executable, string algorithm, string marker, MemoryStream pipe,
+        CancellationToken token)
+    {
+        var keyArgs = algorithm switch
+        {
+            "RSA" => new[] { "-newkey", "rsa:2048" },
+            "ECDSA" => ["-newkey", "EC", "-pkeyopt", "ec_paramgen_curve:prime256v1"],
+            _ => ["-newkey", algorithm]
+        };
+        var result = await LocalProcess.RunSensitive(executable,
+            ["req", "-new", "-x509", .. keyArgs, "-noenc", "-batch",
+             "-subj", $"/CN=localhost/OU={marker}", "-days", "1",
+             "-addext", "subjectAltName=DNS:localhost", "-addext", "basicConstraints=critical,CA:FALSE",
+             "-addext", "keyUsage=critical,digitalSignature", "-addext", "extendedKeyUsage=serverAuth",
+             "-keyout", "-", "-out", "-"], pipe, token);
+        if (result.ExitCode != 0)
+            throw new CryptographicException("OpenSSL laboratory certificate generation failed.");
     }
 
     private static X509Certificate2 Import(MemoryStream pipe, LabKeyLease lease, string algorithm)

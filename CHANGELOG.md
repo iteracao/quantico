@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Verifies TLS protocol, cipher suite, group, and signature scheme from wire and endpoint evidence. Records missing or conflicting evidence separately.
+- Adds matched ECDSA profiles and independent in-memory OpenSSL controls. Separates laboratory and system trust observations.
+- Adds offline local and sanitized dashboards with structured evidence, run metadata, filtering, sorting, and cleanup reporting.
+- Adds a returning interactive menu, report opening, build information, and an explicit exit code for failed automatic export.
+- Strengthens publication boundaries and adds regression tests for evidence, recovery, reporting, and unsafe staged artifacts.
+
 - Added guided and unattended readiness assessment commands with operation-scoped prerequisite checks and classifications.
 - Automated short-lived laboratory identities, current-user CNG lease recovery, certificate import, and dynamic loopback testing.
 - Preserved the Schannel/OpenSSL regression matrix and added targeted profiles, ClientHello decoding, and local event correlation.
