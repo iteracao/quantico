@@ -13,3 +13,4 @@ $pattern = '-----BEGIN ([A-Z0-9 ]+ )?PRIVATE KEY-----|github_pat_[[:alnum:]_]{20
 git -C $root grep --quiet --cached -E -e $pattern --
 if ($LASTEXITCODE -ne 1) { throw 'The tracked-content secret scan matched a credential signature or failed.' }
 Write-Host 'Publication boundary checks passed.'
+exit 0
