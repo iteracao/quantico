@@ -21,6 +21,12 @@ The desktop project uses .NET 10, Avalonia Desktop and Fluent Theme 12.1.4, and 
 
 The initial screen discovers the environment and asks before creating the selected workspace. New profiles use Dark and Native only. Saved preferences are honored. Amber identifies intentionally excluded OpenSSL tests and red identifies a requested OpenSSL installation that is unavailable or incompatible. The right pane scrolls while navigation stays in place. History derives date, configuration, build, duration and completion from saved evidence. Older reports show unrecorded fields where evidence cannot establish a value. Configurations or profiles that differ between runs are flagged during comparison. Findings such as incompatible or inconclusive are scientific observations. QNT-023 remains unresolved.
 
+## Reading and comparing results
+
+The selected assessment context comes from saved evidence. The status bar reports the current configuration. Windows + OpenSSL is the configured mode, and the OpenSSL environment result separately records whether a compatible installation was available. Older reports may lack mode or completion metadata. A completed run can include skipped, unsupported, or inconclusive observations.
+
+The five readiness levels describe different properties. An operational signing result establishes a result for the tested operation and scope. TLS interoperability requires a verified peer exchange. Recorded TLS cases include profiles that were inconclusive or skipped. Neither observation counts nor verified TLS counts are a readiness percentage. Compare equivalent profiles when investigating changes. Laboratory and system trust results remain separately scoped.
+
 ## Safety and integration
 
 QNT-030 uses an exclusive OS file handle in each workspace. The empty lock file persists so releasing a workspace cannot race another process opening it. Upgraded CLI and desktop use the same boundary. A busy workspace returns a scoped status. The existing per-key ownership and lease checks also remain active. Use regular local filesystem workspaces and keep the lock file in place.
@@ -46,5 +52,7 @@ $packages = @(Get-ChildItem dist/quantico-desktop-*.zip | ForEach-Object FullNam
 ~~~
 
 The desktop acceptance script checks exact build ID, ZIP hashes and package layout. Functional checks drive the extracted application through Windows UI Automation. Supply a compatible trusted OpenSSL path for live worker and TLS cases. Supply -NonInteractive to explicitly skip GUI checks in a service session, or -Screenshot with a local PNG destination to capture the actual Overview. Acceptance JSON and retained logs stay local. Desktop machine-key acceptance can be performed by launching a package from an already elevated administrator terminal and selecting **Authorize machine-key assessment** on the Assessment page.
+
+The independently reviewed Phase III baseline at d2451f6 passed 43 CLI and 10 desktop acceptance checks on both portable package types. The Release build completed with zero warnings and errors. Visual review covered Dark and Light on a Windows desktop at 250% display scaling, plus an offline sanitized HTML render. Repeat the commands above to validate a later revision and retain the generated checksums and test summaries locally.
 
 Use Settings to correct invalid paths, create a workspace, or run native-only if installation capabilities are missing. Hosted acceptance can report skips for an unavailable interactive desktop. No macOS or Linux assessment support is offered.

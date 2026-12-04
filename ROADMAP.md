@@ -9,9 +9,9 @@ The shared assessment and reporting API and the separate CLI adapter passed inde
 - Preserved diagnostic commands and the 24-case regression matrix. Full assessment records requested, offered, and wire-selected TLS parameters, adds matched ECDSA and OpenSSL controls, and produces local and sanitized offline dashboards.
 - Framework-dependent and self-contained Windows x64 packaging, non-elevated regression tests, and unified CLI acceptance with separate opt-in elevated mode.
 
-## Phase III: Desktop application under review
+## Phase III complete: Desktop application and reporting
 
-The desktop app consumes the shared assessment and reporting API. The Phase III review covers saved assessment context, recorded coverage and independently styled verdicts, including exclusions and missing dependencies. Desktop and offline HTML use the same classification colors and native error decoding. Follow-up review covers presentation under different DPI settings and historical evidence combinations.
+The desktop app consumes the shared assessment and reporting API. Phase III delivers saved assessment context, recorded coverage and independently styled verdicts, including exclusions and missing dependencies. Desktop and offline HTML use the same classification colors and native error decoding. Follow-up review covers presentation under different DPI settings and historical evidence combinations.
 
 Phase III tracks the following integration requirements:
 
@@ -24,7 +24,11 @@ Phase III tracks the following integration requirements:
 
 - **QNT-023** The RSA cipher discrepancy remains unresolved. Reproduce the disagreement between the OpenSSL transcript and loopback records with another OpenSSL distribution and an external packet capture. Keep RSA pass-rate expectations scoped to independently corroborated evidence. This research is independent of desktop integration.
 
-## Further work
+## Next planned phase: Phase IV operational hardening and release readiness
+
+Phase IV awaits separate approval. Its review will cover operational behavior across sessions, recovery and persistence under interruption, broader Windows and display-scaling coverage, signing, antivirus validation, and release procedures. The Phase III packages remain local validation artifacts.
+
+## Further research and validation
 - Expand effective-policy and servicing attribution across Windows builds and provider versions. Add more experimental checks for each SLH-DSA and composite ML-DSA variant.
 - Extend the acceptance matrix across supported Windows and OpenSSL builds. Add CA-issued chain and alternate provider controls to separate authentication, trust, and eligibility. Extend bidirectional interoperability to additional TLS stacks.
 - Add a signed distribution and repeatable package verification when the release process is approved. Keep results local and require separate authorization for sharing.
